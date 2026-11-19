@@ -23,6 +23,9 @@ class AppLocationManager(context: Context) {
             null
         }
 
+    @Volatile
+    private var inMemoryCoordinates: Pair<Double, Double>? = null
+
     /**
      * Checks if either fine or coarse location permission is granted.
      */
@@ -57,14 +60,20 @@ class AppLocationManager(context: Context) {
     }
 
     /**
-     * Retrieves the most recent valid last-known coordinates from available providers.
+     * Updates and retrieves the most recent valid coordinates from available providers.
+     * Caches the result in memory so foreground features can reuse it without repeatedly
+     * querying providers.
+     *
      * Returns null if permissions are absent, providers are disabled, coordinates are invalid,
-     * or no cached location exists. Never invents coordinates.
+     * or no location exists. Never invents coordinates.
      */
     fun getLastKnownCoordinates(): Pair<Double, Double>? {
-        if (!hasLocationPermission()) return null
+        if (!hasLocationPermission()) {
+            inMemoryCoordinates = null
+            return null
+        }
 
-        val lm = locationManager ?: return null
+        val lm = locationManager ?: return inMemoryCoordinates
 
         return try {
             val providers = listOf(
@@ -90,7 +99,7 @@ class AppLocationManager(context: Context) {
                 }
             }
 
-            bestLocation?.let { loc ->
+            val coords = bestLocation?.let { loc ->
                 val lat = loc.latitude
                 val lon = loc.longitude
                 if (isValidCoordinate(lat, lon)) {
@@ -99,9 +108,38 @@ class AppLocationManager(context: Context) {
                     null
                 }
             }
+
+            if (coords != null) {
+                inMemoryCoordinates = coords
+            }
+
+            coords ?: inMemoryCoordinates
         } catch (_: Throwable) {
-            null
+            inMemoryCoordinates
         }
+    }
+
+    /**
+     * Returns the latest in-memory location if available, or attempts a fresh lookup.
+     */
+    fun getLatestCoordinates(): Pair<Double, Double>? {
+        return getLastKnownCoordinates() ?: inMemoryCoordinates
+    }
+
+    /**
+     * Sets in-memory coordinates explicitly (used for testing or verified updates).
+     */
+    fun setInMemoryCoordinates(lat: Double, lon: Double) {
+        if (isValidCoordinate(lat, lon)) {
+            inMemoryCoordinates = Pair(lat, lon)
+        }
+    }
+
+    /**
+     * Clears in-memory coordinates when stale or permissions revoked.
+     */
+    fun clearInMemoryCoordinates() {
+        inMemoryCoordinates = null
     }
 
     companion object {

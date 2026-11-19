@@ -140,8 +140,10 @@ class Speaker(
     /**
      * Speaks [text]. Returns false if it could not be spoken (engine missing, or no voice
      * installed for [locale]) so the caller can show a hint.
+     * When [locale] is omitted or null, automatically detects Tamil (ta-IN), Hindi (hi-IN),
+     * or English (en-IN) from the text script.
      */
-    fun speak(text: String, locale: Locale = DEFAULT_LOCALE): Boolean {
+    fun speak(text: String, locale: Locale? = null): Boolean {
 
         if (!Prefs.voiceEnabled(appContext)) {
             avatar.setSpeaking(false)
@@ -152,13 +154,16 @@ class Speaker(
             animateOnly(text)
             return false
         }
+
+        val targetLocale = locale ?: detectLocale(text)
+
         if (!ready) {
             pendingText = text
-            pendingLocale = locale
+            pendingLocale = targetLocale
             return true
         }
 
-        val result = tts.setLanguage(locale)
+        val result = tts.setLanguage(targetLocale)
         if (result == TextToSpeech.LANG_MISSING_DATA ||
             result == TextToSpeech.LANG_NOT_SUPPORTED
         ) {
@@ -166,7 +171,7 @@ class Speaker(
             return false
         }
 
-        applyBestVoice(locale)
+        applyBestVoice(targetLocale)
 
         tts.setPitch(DEFAULT_PITCH)
         tts.setSpeechRate(Prefs.speechRate(appContext))
@@ -284,5 +289,11 @@ class Speaker(
         private const val TAG = "Speaker"
         val DEFAULT_LOCALE: Locale = Locale.forLanguageTag("en-IN")
         const val DEFAULT_PITCH: Float = 1.08f
+
+        fun detectLocale(text: String): Locale = when {
+            text.any { it in '\u0B80'..'\u0BFF' } -> Locale.forLanguageTag("ta-IN")
+            text.any { it in '\u0900'..'\u097F' } -> Locale.forLanguageTag("hi-IN")
+            else -> DEFAULT_LOCALE
+        }
     }
 }

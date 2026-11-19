@@ -26,6 +26,9 @@ object AppServices {
     @Volatile
     private var location: AppLocationManager? = null
 
+    @Volatile
+    private var mtcProvider: MtcTransportProvider? = null
+
     fun userRepository(context: Context): UserRepository =
         users ?: synchronized(this) {
             users ?: UserRepository(context.applicationContext).also { users = it }
@@ -59,5 +62,10 @@ object AppServices {
     fun locationProvider(context: Context): AppLocationManager =
         location ?: synchronized(this) {
             location ?: AppLocationManager(context.applicationContext).also { location = it }
+        }
+
+    fun mtcTransportProvider(): MtcTransportProvider =
+        mtcProvider ?: synchronized(this) {
+            mtcProvider ?: MtcTransportProvider().also { mtcProvider = it }
         }
 }
