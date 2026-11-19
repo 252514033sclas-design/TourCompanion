@@ -1,21 +1,29 @@
-﻿package com.example.tourcompanion
+package com.example.tourcompanion
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 class AskSemmozhiActivity : AppCompatActivity() {
 
     private lateinit var questionInput: EditText
     private lateinit var askButton: Button
+    private lateinit var voiceButton: Button
     private lateinit var answerText: TextView
     private lateinit var saathiView: SaathiView
 
@@ -37,6 +45,30 @@ class AskSemmozhiActivity : AppCompatActivity() {
             executeQuestionAnswer(question, coords?.first, coords?.second)
         }
 
+    private val microphonePermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                startVoiceInput()
+            } else {
+                Toast.makeText(this, R.string.mic_permission_needed, Toast.LENGTH_SHORT).show()
+            }
+        }
+
+    private val voiceResultLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            saathiView.setState(SaathiView.State.IDLE)
+            if (result.resultCode == RESULT_OK) {
+                val spoken = result.data
+                    ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                    ?.firstOrNull()
+
+                if (!spoken.isNullOrBlank()) {
+                    questionInput.setText(spoken)
+                    questionInput.setSelection(spoken.length)
+                }
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -46,6 +78,7 @@ class AskSemmozhiActivity : AppCompatActivity() {
 
         questionInput = findViewById(R.id.askQuestionInput)
         askButton = findViewById(R.id.askSemmozhiButton)
+        voiceButton = findViewById(R.id.askVoiceButton)
         answerText = findViewById(R.id.askAnswerText)
         saathiView = findViewById(R.id.saathiViewAsk)
 
@@ -57,12 +90,24 @@ class AskSemmozhiActivity : AppCompatActivity() {
 
         askButton.setOnClickListener { processQuestion() }
 
+        voiceButton.setOnClickListener {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            } else {
+                startVoiceInput()
+            }
+        }
+
         questionInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEND ||
                 actionId == EditorInfo.IME_ACTION_DONE ||
                 actionId == EditorInfo.IME_ACTION_GO
             ) {
-                processQuestion()
+                if (askButton.isEnabled) {
+                    processQuestion()
+                }
                 true
             } else {
                 false
@@ -70,7 +115,29 @@ class AskSemmozhiActivity : AppCompatActivity() {
         }
     }
 
+    private fun startVoiceInput() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+            )
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+            putExtra(RecognizerIntent.EXTRA_PROMPT, getString(R.string.voice_prompt))
+        }
+
+        try {
+            saathiView.setState(SaathiView.State.LISTENING)
+            voiceResultLauncher.launch(intent)
+        } catch (e: ActivityNotFoundException) {
+            saathiView.setState(SaathiView.State.IDLE)
+            Toast.makeText(this, R.string.voice_unavailable, Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun processQuestion() {
+        if (!askButton.isEnabled) {
+            return
+        }
 
         val question = questionInput.text.toString().trim()
 
@@ -79,37 +146,36 @@ class AskSemmozhiActivity : AppCompatActivity() {
             return
         }
 
+        speaker.stop()
+
         val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
         imm.hideSoftInputFromWindow(questionInput.windowToken, 0)
 
-        val intent = QueryProcessor.detectTransportIntent(question)
-        if (intent.subIntent == TransportSubIntent.TRANSPORT_NEARBY) {
-            if (locationProvider.hasLocationPermission()) {
-                val coords = locationProvider.getLastKnownCoordinates()
-                executeQuestionAnswer(question, coords?.first, coords?.second)
-            } else {
-                pendingQuestion = question
-                locationPermissionLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION
-                    )
-                )
-            }
+        val classification = QueryProcessor.classifyTravelIntent(question)
+        val needsLocation = classification.intent == TravelIntent.TRANSPORT_NEARBY ||
+            classification.intent == TravelIntent.NEARBY_ATTRACTIONS ||
+            classification.intent == TravelIntent.DISTANCE_DIRECTIONS
+
+        val coords = if (needsLocation && locationProvider.hasLocationPermission()) {
+            locationProvider.getLastKnownCoordinates()
         } else {
-            executeQuestionAnswer(question, null, null)
+            null
         }
+
+        executeQuestionAnswer(question, coords?.first, coords?.second)
     }
 
     private fun executeQuestionAnswer(question: String, userLat: Double?, userLon: Double?) {
         answerText.text = getString(R.string.thinking)
         askButton.isEnabled = false
+        voiceButton.isEnabled = false
         saathiView.setState(SaathiView.State.THINKING)
 
         lifecycleScope.launch {
             try {
                 val answer = repository.answer(question, userLat, userLon)
                 answerText.text = answer.text
+                questionInput.setText("")
                 if (!speaker.speak(answer.text)) {
                     saathiView.setState(SaathiView.State.IDLE)
                 }
@@ -124,11 +190,15 @@ class AskSemmozhiActivity : AppCompatActivity() {
                     saathiView.setState(SaathiView.State.IDLE)
                 }
                 askButton.isEnabled = true
+                voiceButton.isEnabled = true
             }
         }
     }
 
     override fun onStop() {
+        if (saathiView.state == SaathiView.State.LISTENING) {
+            saathiView.setState(SaathiView.State.IDLE)
+        }
         speaker.stop()
         super.onStop()
     }

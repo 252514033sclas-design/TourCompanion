@@ -21,3 +21,15 @@ backend/config_ai.php
 backend/node_modules
 *.jks
 *.keystore
+
+# Local IDE / compiler state
+.idea/
+.kotlin/
+
+# Local AI runtime binaries and model weights
+backend/bin/
+backend/models/
+*.gguf
+
+# Local verification screenshots
+/screen_*.png
