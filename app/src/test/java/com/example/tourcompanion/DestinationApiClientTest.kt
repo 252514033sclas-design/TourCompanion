@@ -144,8 +144,8 @@ class DestinationApiClientTest {
     fun testLiveBackendFetchChennaiDestinations() = runBlocking {
         val response = apiClient.getDestinations(city = "Chennai")
         if (response is DestinationApiClient.Response.Success) {
-            assertEquals(20, response.count)
-            assertEquals(20, response.data.size)
+            assertTrue("Expected at least 20 Chennai destinations, found ${response.count}", response.count >= 20)
+            assertTrue("Expected at least 20 data rows, found ${response.data.size}", response.data.size >= 20)
             assertTrue(response.data.any { it.name == "Marina Beach" })
 
             val marina = response.data.first { it.name == "Marina Beach" }

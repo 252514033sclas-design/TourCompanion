@@ -167,7 +167,7 @@ class DestinationAliasMatcher(
         // Match token bounded by whitespace, punctuation, Unicode word boundaries, or string boundaries
         val pattern = Pattern.compile(
             "(?:\\b|[\\s\\p{P}]|^)$escaped(?:\\b|[\\s\\p{P}]|$)",
-            Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CHARACTER_CLASS
+            Pattern.CASE_INSENSITIVE
         )
         return pattern.matcher(text).find()
     }

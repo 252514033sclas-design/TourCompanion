@@ -1,7 +1,12 @@
 package com.example.tourcompanion
 
 import android.content.Context
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 // ============================================================
 // Travel Intent Classification
@@ -72,9 +77,16 @@ class QueryProcessor(context: Context) {
         }
     }
 
-    fun warmUp() {
+    fun warmUp(client: DestinationApiClient = DestinationApiClient()) {
         check(getMatcher().size > 0) { "travel_tips table is empty" }
+        initAliasesAsync(client)
     }
+
+    suspend fun syncAliases(client: DestinationApiClient = DestinationApiClient()): Boolean =
+        Companion.syncAliases(client)
+
+    fun initAliasesAsync(client: DestinationApiClient = DestinationApiClient()) =
+        Companion.initAliasesAsync(client)
 
     fun reload() {
         synchronized(this) {
@@ -168,8 +180,74 @@ class QueryProcessor(context: Context) {
             listOf("besant nagar beach", "besant nagar", "elliot's beach", "elliots beach", "elliot beach", "bessy beach", "பெசன்ட் நகர்", "इलियट्स बीच", "इलियट्स")
         )
 
+        private const val TAG = "QueryProcessor"
+
         @Volatile
         var aliasMatcher: DestinationAliasMatcher? = null
+
+        private val isSyncingAliases = AtomicBoolean(false)
+
+        /**
+         * Fetches verified destination aliases from the backend API via [DestinationApiClient]
+         * and initializes [aliasMatcher] using [DestinationAliasMatcher.fromAliases].
+         *
+         * Returns true if aliases were successfully fetched and matcher updated, false otherwise.
+         * Thread-safe and non-blocking in coroutine context.
+         */
+        suspend fun syncAliases(client: DestinationApiClient = DestinationApiClient()): Boolean = withContext(Dispatchers.IO) {
+            if (!isSyncingAliases.compareAndSet(false, true)) {
+                return@withContext false
+            }
+            try {
+                val response = client.getDestinationAliases()
+                if (response is DestinationApiClient.Response.Success) {
+                    val aliases = response.data
+                    if (aliases.isNotEmpty()) {
+                        val matcher = DestinationAliasMatcher.fromAliases(aliases)
+                        aliasMatcher = matcher
+                        logD(TAG, "Initialized aliasMatcher with ${aliases.size} verified destination aliases.")
+                        return@withContext true
+                    }
+                }
+                false
+            } catch (e: Exception) {
+                logW(TAG, "Unable to fetch destination aliases from backend: ${e.message}")
+                false
+            } finally {
+                isSyncingAliases.set(false)
+            }
+        }
+
+        /**
+         * Asynchronously initializes [aliasMatcher] on a background daemon thread
+         * without blocking the Android main/UI thread.
+         */
+        fun initAliasesAsync(client: DestinationApiClient = DestinationApiClient()) {
+            if (aliasMatcher != null) return
+            Thread {
+                runCatching {
+                    runBlocking(Dispatchers.IO) {
+                        syncAliases(client)
+                    }
+                }
+            }.start()
+        }
+
+        private fun logD(tag: String, msg: String) {
+            try {
+                Log.d(tag, msg)
+            } catch (_: Throwable) {
+                println("[$tag] $msg")
+            }
+        }
+
+        private fun logW(tag: String, msg: String) {
+            try {
+                Log.w(tag, msg)
+            } catch (_: Throwable) {
+                System.err.println("[$tag] $msg")
+            }
+        }
 
         fun isDestinationQuery(question: String): Boolean {
             val lower = question.lowercase(Locale.ROOT).trim()

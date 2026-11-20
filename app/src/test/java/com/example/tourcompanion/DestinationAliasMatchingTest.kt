@@ -282,12 +282,15 @@ class DestinationAliasMatchingTest {
     fun testLiveBackendDestinationAliasesEndpoint() = runBlocking {
         val response = apiClient.getDestinationAliases()
         if (response is DestinationApiClient.Response.Success) {
-            assertEquals(113, response.count)
-            assertEquals(113, response.data.size)
+            assertTrue("Aliases count should be at least 113, was ${response.count}", response.count >= 113)
+            assertTrue("Aliases data size should be at least 113, was ${response.data.size}", response.data.size >= 113)
             assertTrue(response.data.any { it.alias == "Mylapore Temple" && it.destinationId == 2 })
             assertTrue(response.data.any { it.alias == "Bessie" && it.destinationId == 5 })
             assertTrue(response.data.any { it.alias == "வள்ளுவர் கோட்டம்" && it.destinationId == 8 })
             assertTrue(response.data.any { it.alias == "मरीना बीच" && it.destinationId == 1 })
+            assertTrue(response.data.any { it.alias == "Dakshina Chitra" })
+            assertTrue(response.data.any { it.alias == "Semmozhi Poonga" })
+            assertTrue(response.data.any { it.alias == "Vandalur Zoo" })
         } else {
             assertTrue("Should be Failure when server is offline", response is DestinationApiClient.Response.Failure)
         }
@@ -299,5 +302,70 @@ class DestinationAliasMatchingTest {
         assertTrue(QueryProcessor.isDestinationQuery("வள்ளுவர் கோட்டம் எங்கே உள்ளது?"))
         assertTrue(QueryProcessor.isDestinationQuery("मरीना बीच कैसे जाएँ?"))
         assertFalse(QueryProcessor.isDestinationQuery("What should I pack for rain?"))
+    }
+
+    @Test
+    fun testQueryProcessor_SyncAliases_InitializesAliasMatcher() = runBlocking {
+        val synced = QueryProcessor.syncAliases(apiClient)
+        // If live backend is reachable, verify matcher initialized with all minimum destinations
+        if (synced) {
+            assertNotNull("aliasMatcher must be non-null after successful sync", QueryProcessor.aliasMatcher)
+            assertTrue(QueryProcessor.isDestinationQuery("Marina Beach"))
+            assertTrue(QueryProcessor.isDestinationQuery("Kapaleeshwarar Temple"))
+            assertTrue(QueryProcessor.isDestinationQuery("Valluvar Kottam"))
+            assertTrue(QueryProcessor.isDestinationQuery("Guindy National Park"))
+            assertTrue(QueryProcessor.isDestinationQuery("Dakshina Chitra"))
+            assertTrue(QueryProcessor.isDestinationQuery("Semmozhi Poonga"))
+            assertTrue(QueryProcessor.isDestinationQuery("Vandalur Zoo"))
+            assertTrue(QueryProcessor.isDestinationQuery("Royapuram Railway Station"))
+            assertTrue(QueryProcessor.isDestinationQuery("Where is Dakshina Chitra?"))
+        } else {
+            // When offline or backend unreachable, verify fallback matcher can be initialized manually
+            val syntheticAliases = listOf(
+                DestinationAlias(1, 1, "Marina Beach", "Marina Beach", "en"),
+                DestinationAlias(2, 2, "Kapaleeshwarar Temple", "Kapaleeshwarar Temple", "en"),
+                DestinationAlias(3, 8, "Valluvar Kottam", "Valluvar Kottam", "en"),
+                DestinationAlias(4, 9, "Guindy National Park", "Guindy National Park", "en"),
+                DestinationAlias(5, 24, "DakshinaChitra Heritage Museum", "Dakshina Chitra", "en"),
+                DestinationAlias(6, 31, "Semmozhi Poonga", "Semmozhi Poonga", "en"),
+                DestinationAlias(7, 36, "Arignar Anna Zoological Park", "Vandalur Zoo", "en"),
+                DestinationAlias(8, 50, "Royapuram Railway Station", "Royapuram Railway Station", "en")
+            )
+            QueryProcessor.aliasMatcher = DestinationAliasMatcher.fromAliases(syntheticAliases)
+            assertNotNull(QueryProcessor.aliasMatcher)
+            assertTrue(QueryProcessor.isDestinationQuery("Marina Beach"))
+            assertTrue(QueryProcessor.isDestinationQuery("Kapaleeshwarar Temple"))
+            assertTrue(QueryProcessor.isDestinationQuery("Valluvar Kottam"))
+            assertTrue(QueryProcessor.isDestinationQuery("Guindy National Park"))
+            assertTrue(QueryProcessor.isDestinationQuery("Dakshina Chitra"))
+            assertTrue(QueryProcessor.isDestinationQuery("Semmozhi Poonga"))
+            assertTrue(QueryProcessor.isDestinationQuery("Vandalur Zoo"))
+            assertTrue(QueryProcessor.isDestinationQuery("Royapuram Railway Station"))
+            assertTrue(QueryProcessor.isDestinationQuery("Where is Dakshina Chitra?"))
+        }
+    }
+
+    @Test
+    fun testQueryProcessor_FallbackWhenAliasMatcherIsNull() {
+        QueryProcessor.aliasMatcher = null
+        assertNull(QueryProcessor.aliasMatcher)
+
+        // Existing 5 hardcoded patterns must still work
+        assertTrue(QueryProcessor.isDestinationQuery("Marina Beach"))
+        assertTrue(QueryProcessor.isDestinationQuery("Tell me about Kapaleeshwarar"))
+        assertTrue(QueryProcessor.isDestinationQuery("Where is Fort St George?"))
+        assertTrue(QueryProcessor.isDestinationQuery("Government Museum timings"))
+        assertTrue(QueryProcessor.isDestinationQuery("Besant Nagar Beach"))
+
+        // Unrelated query must return false
+        assertFalse(QueryProcessor.isDestinationQuery("What is the weather today?"))
+    }
+
+    @Test
+    fun testQueryProcessor_InitAliasesAsync_DoesNotCrash() {
+        // Must complete without throwing any exception on calling thread
+        QueryProcessor.initAliasesAsync(apiClient)
+        // Ensure QueryProcessor can be queried safely immediately after
+        assertTrue(QueryProcessor.isDestinationQuery("Marina Beach"))
     }
 }

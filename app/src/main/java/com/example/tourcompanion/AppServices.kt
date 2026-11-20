@@ -36,7 +36,10 @@ object AppServices {
 
     fun queryProcessor(context: Context): QueryProcessor =
         processor ?: synchronized(this) {
-            processor ?: QueryProcessor(context.applicationContext).also { processor = it }
+            processor ?: QueryProcessor(context.applicationContext).also {
+                processor = it
+                it.initAliasesAsync()
+            }
         }
 
     fun travelTipsRepository(context: Context): TravelTipsRepository =
