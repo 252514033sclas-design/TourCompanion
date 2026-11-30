@@ -56,4 +56,33 @@ data class TransportRoute(
     val directionId: Int? = null
 )
 
+/**
+ * Summary representation of a transport stop near a destination or GPS location,
+ * including straight-line distance in meters.
+ */
+data class NearbyStopSummary(
+    val stopId: String,
+    val stopName: String,
+    val distanceM: Int,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val parentStation: String? = null
+)
+
+/**
+ * Verified public transport stop mapping for a destination,
+ * returned by destination-transport.php.
+ */
+data class DestinationTransportInfo(
+    val destinationId: Int,
+    val destinationName: String,
+    val category: String,
+    val latitude: Double,
+    val longitude: Double,
+    val busStops: List<NearbyStopSummary>,
+    val metroStations: List<NearbyStopSummary>,
+    val nearestBusStop: NearbyStopSummary?,
+    val nearestMetroStation: NearbyStopSummary?
+)
+
 

@@ -3,6 +3,7 @@ package com.example.tourcompanion
 import android.content.Context
 import android.content.ContextWrapper
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -203,40 +204,40 @@ class AnswerRepositoryRoutingTest {
 
     @Test
     fun testFocusedQueryA_WantToGoToVRMall() = runBlocking {
-        val answer = repository.answer("I want to go to VR Mall")
+        val answer = repository.answer("I want to go to Ambience Mall")
         assertTrue("Must state destination not found", answer.text.contains("could not find a verified Chennai destination", ignoreCase = true))
-        assertTrue("Must mention VR Mall", answer.text.contains("VR Mall", ignoreCase = true))
+        assertTrue("Must mention Ambience Mall", answer.text.contains("Ambience Mall", ignoreCase = true))
         assertFalse("Must NOT return generic safety tip", answer.text.contains("When travelling alone", ignoreCase = true))
     }
 
     @Test
     fun testFocusedQueryB_WantToReachVRMall() = runBlocking {
-        val answer = repository.answer("I want to reach VR Mall")
+        val answer = repository.answer("I want to reach Ambience Mall")
         assertTrue("Must state destination not found", answer.text.contains("could not find a verified Chennai destination", ignoreCase = true))
-        assertTrue("Must mention VR Mall", answer.text.contains("VR Mall", ignoreCase = true))
+        assertTrue("Must mention Ambience Mall", answer.text.contains("Ambience Mall", ignoreCase = true))
         assertFalse("Must NOT return generic safety tip", answer.text.contains("When travelling alone", ignoreCase = true))
     }
 
     @Test
     fun testFocusedQueryC_WantToGetToVRMall() = runBlocking {
-        val answer = repository.answer("I want to get to VR Mall")
+        val answer = repository.answer("I want to get to Ambience Mall")
         assertTrue("Must state destination not found", answer.text.contains("could not find a verified Chennai destination", ignoreCase = true))
-        assertTrue("Must mention VR Mall", answer.text.contains("VR Mall", ignoreCase = true))
+        assertTrue("Must mention Ambience Mall", answer.text.contains("Ambience Mall", ignoreCase = true))
         assertFalse("Must NOT return generic safety tip", answer.text.contains("When travelling alone", ignoreCase = true))
     }
 
     @Test
     fun testFocusedQueryD_WhereIsVRMall() = runBlocking {
-        val answer = repository.answer("Where is VR Mall?")
+        val answer = repository.answer("Where is Ambience Mall?")
         assertTrue("Must state destination not found", answer.text.contains("could not find a verified Chennai destination", ignoreCase = true))
         assertFalse("Must NOT return generic safety tip", answer.text.contains("When travelling alone", ignoreCase = true))
     }
 
     @Test
     fun testFocusedQueryE_SaveethaCollegeToVRMall() = runBlocking {
-        val answer = repository.answer("I am at Saveetha College and I want to go to VR Mall")
+        val answer = repository.answer("I am at Saveetha College and I want to go to Ambience Mall")
         assertTrue("Must state destination not found", answer.text.contains("could not find a verified Chennai destination", ignoreCase = true))
-        assertTrue("Must mention VR Mall", answer.text.contains("VR Mall", ignoreCase = true))
+        assertTrue("Must mention Ambience Mall", answer.text.contains("Ambience Mall", ignoreCase = true))
         assertFalse("Must NOT return generic safety tip", answer.text.contains("When travelling alone", ignoreCase = true))
     }
 
@@ -354,6 +355,34 @@ class AnswerRepositoryRoutingTest {
         assertTrue(answer.text.contains("5C"))
     }
 
+    @Test
+    fun testStep7_ManualVerificationQueries() = runBlocking {
+        val queries = listOf(
+            "I want to go to Nexus Mall. Which transport should I use?",
+            "Which transport should I use to reach Marina Beach?",
+            "How can I travel to Valluvar Kottam?",
+            "What transport can I take to Phoenix Mall?",
+            "How do I get to Government Museum by transport?"
+        )
+
+        for (q in queries) {
+            val intent = QueryProcessor.classifyTravelIntent(q)
+            val transportIntent = QueryProcessor.detectTransportIntent(q)
+            val answer = repository.answer(q)
+
+            println("=== QUERY VERIFICATION ===")
+            println("Query: $q")
+            println("Detected Intent: ${intent.intent}")
+            println("Destination Detected: ${transportIntent.destination}")
+            println("Transport Path Entered: ${answer.source}")
+            println("Answer Snippet: ${answer.text.take(120)}...")
+
+            assertEquals("Must classify as TRANSPORT_ROUTE_SEARCH", TravelIntent.TRANSPORT_ROUTE_SEARCH, intent.intent)
+            assertEquals("Must enter TRANSPORT source", AnswerRepository.Source.TRANSPORT, answer.source)
+            assertNotNull("Must detect destination", transportIntent.destination)
+        }
+    }
+
     // =========================================================================
     // 5. Destination & Knowledge Routing (via backend ask.php)
     // =========================================================================
@@ -397,4 +426,10 @@ class AnswerRepositoryRoutingTest {
         val answer = repository.answer("     ")
         assertEquals(AnswerRepository.Source.NONE, answer.source)
     }
+
+    @After
+    fun tearDown() {
+        QueryProcessor.aliasMatcher = null
+    }
 }
+

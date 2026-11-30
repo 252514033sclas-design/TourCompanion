@@ -214,7 +214,15 @@ if (function_exists('call_local_gemma')) {
     ]);
 
     if ($aiAnswer !== null && trim($aiAnswer) !== '') {
-        $finalAnswer = trim($aiAnswer);
+        $trimmed = trim($aiAnswer);
+        if (stripos($trimmed, $matchedDest['name']) === false) {
+            if ($roundedDist <= 0.2) {
+                $trimmed = "You're at {$matchedDest['name']} right now.";
+            } else {
+                $trimmed = "{$matchedDest['name']} is about " . $trimmed . " from your current location.";
+            }
+        }
+        $finalAnswer = $trimmed;
         $isAi = true;
     }
 }

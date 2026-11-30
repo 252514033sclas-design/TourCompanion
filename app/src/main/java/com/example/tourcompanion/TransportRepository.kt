@@ -87,7 +87,7 @@ open class TransportRepository(
      * Queries routes serving a specific stop.
      * Accurately reflects notice when route-stop mapping is unavailable in the static MVP dataset.
      */
-    suspend fun getRoutesForStop(stopId: String): TransportResult<List<TransportRoute>> = withContext(Dispatchers.IO) {
+    open suspend fun getRoutesForStop(stopId: String): TransportResult<List<TransportRoute>> = withContext(Dispatchers.IO) {
         when (val res = api.getRoutesForStop(stopId)) {
             is TransportApiClient.Response.Success -> {
                 if (!res.message.isNullOrBlank()) {
@@ -106,4 +106,25 @@ open class TransportRepository(
             }
         }
     }
+
+    /**
+     * Retrieves verified public transport stops mapped to a destination.
+     */
+    open suspend fun getDestinationTransport(
+        destination: String? = null,
+        destinationId: Int? = null
+    ): TransportResult<DestinationTransportInfo> = withContext(Dispatchers.IO) {
+        when (val res = api.getDestinationTransport(destination, destinationId)) {
+            is TransportApiClient.Response.Success -> {
+                TransportResult.Success(res.data)
+            }
+            is TransportApiClient.Response.Error -> {
+                TransportResult.ServerError(res.code, res.message)
+            }
+            is TransportApiClient.Response.Failure -> {
+                TransportResult.NetworkUnavailable
+            }
+        }
+    }
+
 }

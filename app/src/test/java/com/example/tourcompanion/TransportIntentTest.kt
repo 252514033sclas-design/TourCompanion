@@ -7,6 +7,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 /**
@@ -14,6 +15,58 @@ import org.junit.Test
  * Transport Answer Construction, and Non-transport Regressions.
  */
 class TransportIntentTest {
+
+    @Before
+    fun setUp() {
+        if (QueryProcessor.aliasMatcher == null || QueryProcessor.aliasMatcher?.resolveDestination("Nexus Mall") == null) {
+            val apiClient = DestinationApiClient(testBaseUrl)
+            val loadedAliases = runBlocking {
+                val response = apiClient.getDestinationAliases()
+                if (response is DestinationApiClient.Response.Success) {
+                    response.data
+                } else {
+                    emptyList()
+                }
+            }
+            if (loadedAliases.isNotEmpty()) {
+                val canonicalMap = mapOf(
+                    1 to "Marina Beach",
+                    2 to "Arulmigu Kapaleeshwarar Temple",
+                    3 to "Fort St. George & St. Mary’s Church",
+                    4 to "Government Museum & National Art Gallery, Egmore",
+                    5 to "Besant Nagar Beach (Elliot's Beach)",
+                    6 to "Santhome Cathedral Basilica",
+                    7 to "Parthasarathy Temple, Triplicane",
+                    8 to "Valluvar Kottam",
+                    9 to "Guindy National Park",
+                    10 to "B.M. Birla Planetarium, Kotturpuram",
+                    11 to "Vivekananda House",
+                    12 to "Chennai Lighthouse",
+                    13 to "M.G.R. and Amma Memorial",
+                    14 to "Anna Memorial",
+                    15 to "Victory War Memorial",
+                    16 to "Gandhi Mandapam",
+                    17 to "Armenian Church",
+                    18 to "Thousand Lights Mosque",
+                    19 to "Ripon Building",
+                    20 to "Our Lady of Light Church (Luz Church)",
+                    24 to "DakshinaChitra Heritage Museum",
+                    31 to "Semmozhi Poonga",
+                    36 to "Arignar Anna Zoological Park / Vandalur Zoo",
+                    50 to "Royapuram Railway Station",
+                    51 to "VR Chennai",
+                    52 to "Nexus Vijaya Mall",
+                    53 to "Phoenix Marketcity Chennai",
+                    54 to "Express Avenue",
+                    55 to "Chennai Citi Centre",
+                    56 to "Ampa Skywalk",
+                    57 to "The Marina Mall",
+                    58 to "Vivira Mall"
+                )
+                QueryProcessor.aliasMatcher = DestinationAliasMatcher.fromAliases(loadedAliases, canonicalMap)
+            }
+        }
+    }
 
     // =========================================================================
     // 1. Transport Intent & Sub-intent Classification Tests
@@ -344,5 +397,122 @@ class TransportIntentTest {
         assertFalse("Out-of-range latitude must be rejected", AppLocationManager.isValidCoordinate(95.0, 80.2707))
         assertFalse("Out-of-range longitude must be rejected", AppLocationManager.isValidCoordinate(13.0827, 195.0))
         assertFalse("Null Island (0,0) must be rejected", AppLocationManager.isValidCoordinate(0.0, 0.0))
+    }
+
+    // =========================================================================
+    // 5. Step 7: Natural "Which Transport?" Query Recognition
+    // =========================================================================
+
+    @Test
+    fun testStep7_PositiveTransportQueries_IntentAndDestination() {
+        // 1. "I want to go to Nexus Mall. Which transport should I use?"
+        val q1 = "I want to go to Nexus Mall. Which transport should I use?"
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, QueryProcessor.classifyTravelIntent(q1).intent)
+        val ti1 = QueryProcessor.detectTransportIntent(q1)
+        assertEquals(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, ti1.subIntent)
+        assertEquals("Nexus Vijaya Mall", ti1.destination)
+
+        // 2. "Which transport should I use to reach Marina Beach?"
+        val q2 = "Which transport should I use to reach Marina Beach?"
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, QueryProcessor.classifyTravelIntent(q2).intent)
+        val ti2 = QueryProcessor.detectTransportIntent(q2)
+        assertEquals(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, ti2.subIntent)
+        assertEquals("Marina Beach", ti2.destination)
+
+        // 3. "What transport can I take to Valluvar Kottam?"
+        val q3 = "What transport can I take to Valluvar Kottam?"
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, QueryProcessor.classifyTravelIntent(q3).intent)
+        val ti3 = QueryProcessor.detectTransportIntent(q3)
+        assertEquals(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, ti3.subIntent)
+        assertEquals("Valluvar Kottam", ti3.destination)
+
+        // 4. "How can I travel to Phoenix Mall?"
+        val q4 = "How can I travel to Phoenix Mall?"
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, QueryProcessor.classifyTravelIntent(q4).intent)
+        val ti4 = QueryProcessor.detectTransportIntent(q4)
+        assertEquals(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, ti4.subIntent)
+        assertEquals("Phoenix Marketcity Chennai", ti4.destination)
+
+        // 5. "How do I get to Government Museum by transport?"
+        val q5 = "How do I get to Government Museum by transport?"
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, QueryProcessor.classifyTravelIntent(q5).intent)
+        val ti5 = QueryProcessor.detectTransportIntent(q5)
+        assertEquals(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, ti5.subIntent)
+        assertTrue(
+            ti5.destination == "Government Museum" ||
+            ti5.destination == "Government Museum & National Art Gallery, Egmore"
+        )
+
+        // 6. "What should I take to Kapaleeshwarar Temple?"
+        val q6 = "What should I take to Kapaleeshwarar Temple?"
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, QueryProcessor.classifyTravelIntent(q6).intent)
+        val ti6 = QueryProcessor.detectTransportIntent(q6)
+        assertEquals(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, ti6.subIntent)
+        assertEquals("Arulmigu Kapaleeshwarar Temple", ti6.destination)
+
+        // 7. "How can I reach Vandalur Zoo?"
+        val q7 = "How can I reach Vandalur Zoo?"
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, QueryProcessor.classifyTravelIntent(q7).intent)
+        val ti7 = QueryProcessor.detectTransportIntent(q7)
+        assertEquals(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, ti7.subIntent)
+        assertTrue(
+            ti7.destination == "Arignar Anna Zoological Park (Vandalur Zoo)" ||
+            ti7.destination == "Arignar Anna Zoological Park / Vandalur Zoo"
+        )
+
+        // 8. "Which bus should I take to Express Avenue?"
+        val q8 = "Which bus should I take to Express Avenue?"
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, QueryProcessor.classifyTravelIntent(q8).intent)
+        val ti8 = QueryProcessor.detectTransportIntent(q8)
+        assertEquals(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, ti8.subIntent)
+        assertEquals("bus", ti8.mode)
+        assertEquals("Express Avenue", ti8.destination)
+
+        // 9. "Which metro should I take to Citi Centre?"
+        val q9 = "Which metro should I take to Citi Centre?"
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, QueryProcessor.classifyTravelIntent(q9).intent)
+        val ti9 = QueryProcessor.detectTransportIntent(q9)
+        assertEquals(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, ti9.subIntent)
+        assertEquals("subway", ti9.mode)
+        assertEquals("Chennai Citi Centre", ti9.destination)
+    }
+
+    @Test
+    fun testStep7_NegativeTransportQueries_NotTransport() {
+        // "How far is Nexus Mall?" -> DISTANCE_DIRECTIONS
+        val q1 = "How far is Nexus Mall?"
+        val res1 = QueryProcessor.classifyTravelIntent(q1)
+        assertEquals(TravelIntent.DISTANCE_DIRECTIONS, res1.intent)
+        assertEquals(TransportSubIntent.NONE, QueryProcessor.detectTransportIntent(q1).subIntent)
+
+        // "Where is Nexus Mall?" -> not transport
+        val q2 = "Where is Nexus Mall?"
+        val res2 = QueryProcessor.classifyTravelIntent(q2)
+        assertFalse(res2.intent == TravelIntent.TRANSPORT_ROUTE_SEARCH)
+        assertEquals(TransportSubIntent.NONE, QueryProcessor.detectTransportIntent(q2).subIntent)
+
+        // "Tell me about Nexus Mall." -> DESTINATION_DETAILS
+        val q3 = "Tell me about Nexus Mall."
+        val res3 = QueryProcessor.classifyTravelIntent(q3)
+        assertEquals(TravelIntent.DESTINATION_DETAILS, res3.intent)
+        assertEquals(TransportSubIntent.NONE, QueryProcessor.detectTransportIntent(q3).subIntent)
+
+        // "What are the timings of Nexus Mall?" -> DESTINATION_TIMING
+        val q4 = "What are the timings of Nexus Mall?"
+        val res4 = QueryProcessor.classifyTravelIntent(q4)
+        assertEquals(TravelIntent.DESTINATION_TIMING, res4.intent)
+        assertEquals(TransportSubIntent.NONE, QueryProcessor.detectTransportIntent(q4).subIntent)
+
+        // "What can I do at Marina Beach?" -> ACTIVITY_PLANNING
+        val q5 = "What can I do at Marina Beach?"
+        val res5 = QueryProcessor.classifyTravelIntent(q5)
+        assertEquals(TravelIntent.ACTIVITY_PLANNING, res5.intent)
+        assertEquals(TransportSubIntent.NONE, QueryProcessor.detectTransportIntent(q5).subIntent)
+
+        // "Is Valluvar Kottam open today?" -> DESTINATION_TIMING
+        val q6 = "Is Valluvar Kottam open today?"
+        val res6 = QueryProcessor.classifyTravelIntent(q6)
+        assertEquals(TravelIntent.DESTINATION_TIMING, res6.intent)
+        assertEquals(TransportSubIntent.NONE, QueryProcessor.detectTransportIntent(q6).subIntent)
     }
 }

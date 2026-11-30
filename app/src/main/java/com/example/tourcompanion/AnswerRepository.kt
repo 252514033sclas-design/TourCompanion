@@ -88,11 +88,29 @@ class AnswerRepository(
             classification.intent == TravelIntent.TRANSPORT_ROUTE_TIMING
         ) {
             val transportIntent = classification.transportIntent ?: local.detectTransportIntent(trimmed)
+            var lat = userLat
+            var lon = userLon
+
+            if (transportIntent.subIntent == TransportSubIntent.TRANSPORT_ROUTE_SEARCH &&
+                transportIntent.origin == null && !transportIntent.destination.isNullOrBlank()
+            ) {
+                if ((lat == null || lon == null) && location.hasLocationPermission() && location.isLocationEnabled()) {
+                    val fresh = location.getFreshCoordinates(timeoutMs = 8000L) ?: location.getLastKnownCoordinates()
+                    if (fresh != null && AppLocationManager.isValidCoordinate(fresh.first, fresh.second)) {
+                        lat = fresh.first
+                        lon = fresh.second
+                    }
+                }
+                if (lat == null || lon == null || !AppLocationManager.isValidCoordinate(lat, lon)) {
+                    return Answer(QueryProcessor.TRANSPORT_LOCATION_REQUIRED_MESSAGE, Source.TRANSPORT)
+                }
+            }
+
             val transportAnswer = local.processTransportQuery(
                 intent = transportIntent,
                 repository = transport,
-                userLat = userLat,
-                userLon = userLon
+                userLat = lat,
+                userLon = lon
             )
             return Answer(transportAnswer, Source.TRANSPORT)
         }

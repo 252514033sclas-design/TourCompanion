@@ -152,10 +152,10 @@ class ContextualDestinationMemoryTest {
     fun testUnknownDestinationDoesNotCorruptOrUseRememberedDestination() {
         QueryProcessor.resolveDestination("Tell me about Marina Beach")
 
-        // "How do I get to VR Mall?" has an explicit (unverified) candidate, not an anaphora
-        val query = "How do I get to VR Mall?"
+        // "How do I get to Atlantis Mall?" has an explicit (unverified) candidate, not an anaphora
+        val query = "How do I get to Atlantis Mall?"
         val resolved = QueryProcessor.resolveDestination(query)
-        assertNull("VR Mall is unverified; must not resolve", resolved)
+        assertNull("Atlantis Mall is unverified; must not resolve", resolved)
         assertEquals("Marina Beach must remain the remembered destination",
             "Marina Beach", QueryProcessor.lastResolvedDestination?.canonicalName)
     }

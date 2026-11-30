@@ -130,7 +130,18 @@ class DestinationAliasMatcher(
             return null
         }
 
-        val byDest = allMatches.groupBy { it.destinationId }
+        // When multiple aliases match overlapping spans, prune shorter candidates that are
+        // strictly subsumed by a longer candidate (e.g. "Marina" inside "Marina Mall").
+        val filteredMatches = allMatches.filter { candidate ->
+            allMatches.none { other ->
+                other !== candidate &&
+                other.startIndex <= candidate.startIndex &&
+                other.endIndex >= candidate.endIndex &&
+                (other.endIndex - other.startIndex) > (candidate.endIndex - candidate.startIndex)
+            }
+        }
+
+        val byDest = filteredMatches.groupBy { it.destinationId }
 
         // Case A: Exactly one distinct destination mentioned
         if (byDest.size == 1) {

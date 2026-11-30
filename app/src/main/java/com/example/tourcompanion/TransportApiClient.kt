@@ -120,6 +120,105 @@ class TransportApiClient(private val baseUrl: String = AppConfig.BASE_URL) {
         executeRequest(httpUrl) { json -> parseRoutes(json) }
     }
 
+    /**
+     * Queries verified public transport stops mapped to a destination.
+     */
+    suspend fun getDestinationTransport(
+        destination: String? = null,
+        destinationId: Int? = null
+    ): Response<DestinationTransportInfo> = withContext(Dispatchers.IO) {
+        val endpoint = baseUrl + "destination-transport.php"
+        val httpUrl = endpoint.toHttpUrlOrNull()?.newBuilder()?.apply {
+            if (destinationId != null && destinationId > 0) {
+                addQueryParameter("destination_id", destinationId.toString())
+            } else if (!destination.isNullOrBlank()) {
+                addQueryParameter("destination", destination.trim())
+            }
+        }?.build() ?: return@withContext Response.Error(400, "Invalid URL configuration")
+
+        executeRequest(httpUrl) { json -> parseDestinationTransport(json) }
+    }
+
+    private fun parseDestinationTransport(json: JSONObject): DestinationTransportInfo {
+        val dataObj = json.optJSONObject("data") ?: json
+        val destId = dataObj.optInt("destination_id", 0)
+        val destName = dataObj.optString("destination", "")
+        val category = dataObj.optString("category", "")
+
+        val coordsObj = dataObj.optJSONObject("coordinates")
+        val lat = coordsObj?.optDouble("latitude") ?: 0.0
+        val lon = coordsObj?.optDouble("longitude") ?: 0.0
+
+        val transportObj = dataObj.optJSONObject("transport")
+        val busArray = transportObj?.optJSONArray("bus")
+        val busStops = ArrayList<NearbyStopSummary>()
+        if (busArray != null) {
+            for (i in 0 until busArray.length()) {
+                val b = busArray.getJSONObject(i)
+                busStops.add(
+                    NearbyStopSummary(
+                        stopId = b.optString("stop_id"),
+                        stopName = b.optString("stop_name"),
+                        distanceM = b.optInt("distance_m", 0),
+                        latitude = if (b.has("latitude") && !b.isNull("latitude")) b.optDouble("latitude") else null,
+                        longitude = if (b.has("longitude") && !b.isNull("longitude")) b.optDouble("longitude") else null,
+                        parentStation = if (b.has("parent_station") && !b.isNull("parent_station")) b.optString("parent_station") else null
+                    )
+                )
+            }
+        }
+
+        val metroArray = transportObj?.optJSONArray("metro")
+        val metroStations = ArrayList<NearbyStopSummary>()
+        if (metroArray != null) {
+            for (i in 0 until metroArray.length()) {
+                val m = metroArray.getJSONObject(i)
+                metroStations.add(
+                    NearbyStopSummary(
+                        stopId = m.optString("stop_id"),
+                        stopName = m.optString("stop_name"),
+                        distanceM = m.optInt("distance_m", 0),
+                        latitude = if (m.has("latitude") && !m.isNull("latitude")) m.optDouble("latitude") else null,
+                        longitude = if (m.has("longitude") && !m.isNull("longitude")) m.optDouble("longitude") else null,
+                        parentStation = if (m.has("parent_station") && !m.isNull("parent_station")) m.optString("parent_station") else null
+                    )
+                )
+            }
+        }
+
+        val summaryObj = dataObj.optJSONObject("summary")
+        val nearestBusObj = summaryObj?.optJSONObject("nearest_bus_stop")
+        val nearestBus = if (nearestBusObj != null) {
+            NearbyStopSummary(
+                stopId = nearestBusObj.optString("stop_id"),
+                stopName = nearestBusObj.optString("stop_name"),
+                distanceM = nearestBusObj.optInt("distance_m", 0)
+            )
+        } else busStops.firstOrNull()
+
+        val nearestMetroObj = summaryObj?.optJSONObject("nearest_metro_station")
+        val nearestMetro = if (nearestMetroObj != null) {
+            NearbyStopSummary(
+                stopId = nearestMetroObj.optString("stop_id"),
+                stopName = nearestMetroObj.optString("stop_name"),
+                distanceM = nearestMetroObj.optInt("distance_m", 0)
+            )
+        } else metroStations.firstOrNull()
+
+        return DestinationTransportInfo(
+            destinationId = destId,
+            destinationName = destName,
+            category = category,
+            latitude = lat,
+            longitude = lon,
+            busStops = busStops,
+            metroStations = metroStations,
+            nearestBusStop = nearestBus,
+            nearestMetroStation = nearestMetro
+        )
+    }
+
+
     private fun parseRoutes(json: JSONObject): List<TransportRoute> {
         val isTransfer = json.optBoolean("is_transfer", false)
         val dataArray = json.optJSONArray("journeys") ?: json.optJSONArray("data") ?: json.optJSONArray("routes") ?: return emptyList()
@@ -174,14 +273,21 @@ class TransportApiClient(private val baseUrl: String = AppConfig.BASE_URL) {
                         isTransfer = true
                     )
 
+                    val isMetroTransfer = leg1.routeId.startsWith("CMRL-") ||
+                            item.optString("mode").equals("subway", ignoreCase = true) ||
+                            item.optInt("route_type", 0) == 1
+                    val transferRouteType = if (isMetroTransfer) 1 else 3
+                    val transferAgency = if (isMetroTransfer) "CMRL" else "69"
+                    val transferAgencyName = if (isMetroTransfer) "Chennai Metro Rail Limited" else "MTC"
+
                     routes.add(
                         TransportRoute(
                             routeId = leg1.routeId,
-                            agencyId = "69",
-                            agencyName = "MTC",
+                            agencyId = transferAgency,
+                            agencyName = transferAgencyName,
                             routeShortName = leg1.routeShortName,
                             routeLongName = "${leg1.routeShortName} -> ${leg2.routeShortName} via $transferStopName",
-                            routeType = 3,
+                            routeType = transferRouteType,
                             transferJourney = journey
                         )
                     )

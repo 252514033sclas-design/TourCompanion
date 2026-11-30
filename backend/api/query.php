@@ -456,8 +456,8 @@ if ($hasTransportNearby) {
 }
 
 // ==========================================================================
-// 4️⃣b DESTINATION_DISCOVERY
-//     Generic discovery of verified Chennai destinations.
+// 4️⃣b DESTINATION_DISCOVERY & SHOPPING_MALL_DISCOVERY
+//     Generic discovery of verified Chennai destinations and shopping malls.
 //     Must execute BEFORE NEARBY_ATTRACTIONS so generic questions like
 //     "What places can I visit in Chennai?" do NOT require GPS coordinates.
 // ==========================================================================
@@ -484,6 +484,122 @@ foreach ($unsupportedPlanningCues as $upc) {
         break;
     }
 }
+
+// --- Specific Shopping Mall Discovery Path ---
+if (!isset($aliasMatch)) {
+    $aliasSql = "SELECT a.destination_id, d.name AS destination_name, a.alias, a.language
+                 FROM destination_aliases a
+                 JOIN destinations d ON a.destination_id = d.id
+                 WHERE d.is_active = 1
+                 ORDER BY CHAR_LENGTH(a.alias) DESC";
+    $aliasRes  = $conn->query($aliasSql);
+    $dbAliases = [];
+    while ($aliasRes && $arow = $aliasRes->fetch_assoc()) $dbAliases[] = $arow;
+    $aliasMatch = resolveAliasMatch($question, $dbAliases, $conn);
+}
+
+$shoppingDiscoveryPhrases = [
+    'shopping mall', 'shopping malls', 'malls can i visit', 'malls to visit',
+    'which malls', 'suggest some malls', 'suggest a mall', 'suggest malls',
+    'suggest a shopping mall', 'show me shopping malls', 'show me malls',
+    'what malls', 'where can i go shopping', 'where can i shop',
+    'go shopping in chennai', 'shopping in chennai', 'shop in chennai',
+    'malls in chennai', 'malls are there', 'malls to explore',
+    'famous malls', 'top malls', 'best malls', 'good malls',
+    'visit malls', 'visit a mall', 'go shopping', 'want to shop'
+];
+
+$isShoppingDiscovery = false;
+if (!$hasProximity && !$hasUnsupportedPlanning && $aliasMatch === null) {
+    foreach ($shoppingDiscoveryPhrases as $sdp) {
+        if (strpos($paddedQ, " $sdp ") !== false || strpos($cleanQ, $sdp) !== false) {
+            $isShoppingDiscovery = true;
+            break;
+        }
+    }
+    if (!$isShoppingDiscovery) {
+        if (preg_match('/\b(?:shopping\s+malls?|malls?)\b.*\b(?:visit|explore|see|suggest|chennai|there)\b/ui', $cleanQ) ||
+            preg_match('/\b(?:suggest|show|which|what|where)\b.*\b(?:shopping\s+malls?|malls?|shopping|shop)\b/ui', $cleanQ) ||
+            preg_match('/\b(?:go\s+shopping|want\s+to\s+shop|like\s+to\s+shop)\b/ui', $cleanQ)) {
+            $isShoppingDiscovery = true;
+        }
+    }
+}
+
+if ($isShoppingDiscovery) {
+    $stmt = $conn->prepare("SELECT id, name, category, area, overview 
+                            FROM destinations 
+                            WHERE is_active = 1 AND city = 'Chennai' AND category = 'Shopping Mall' 
+                            ORDER BY id ASC LIMIT 5");
+    $chosenDestinations = [];
+    if ($stmt) {
+        $stmt->execute();
+        $res = $stmt->get_result();
+        while ($row = $res->fetch_assoc()) {
+            $chosenDestinations[] = [
+                'id'       => (int)$row['id'],
+                'name'     => (string)$row['name'],
+                'category' => (string)$row['category'],
+                'area'     => (string)($row['area'] ?? 'Chennai'),
+                'overview' => (string)($row['overview'] ?? '')
+            ];
+        }
+        $stmt->close();
+    }
+
+    $detLines = ["Here are verified shopping malls you can visit in Chennai:"];
+    foreach ($chosenDestinations as $d) {
+        $detLines[] = "• {$d['name']} ({$d['category']} in {$d['area']})";
+    }
+    $deterministicAnswer = implode("\n", $detLines);
+
+    // Build verified fact block for Gemma
+    $factLines = [
+        "Verified Shopping Malls in Chennai (These are the only verified shopping malls available for this response. Do not add destinations that are not listed):"
+    ];
+    foreach ($chosenDestinations as $d) {
+        $factLines[] = "• {$d['name']} | Category: {$d['category']} | Area: {$d['area']} | Overview: {$d['overview']}";
+    }
+    $verifiedFactBlock = implode("\n", $factLines);
+
+    $gemmaAnswer    = null;
+    $gemmaUsed      = false;
+    $gemmaAvailable = function_exists('call_local_gemma') && function_exists('is_local_ai_available') && is_local_ai_available();
+
+    if ($gemmaAvailable && !empty($chosenDestinations)) {
+        $rawAnswer = call_local_gemma(
+            $question,
+            "Chennai Shopping Malls",
+            $verifiedFactBlock,
+            ['timeout' => 15, 'max_tokens' => 120],
+            $history
+        );
+        if ($rawAnswer !== null && trim($rawAnswer) !== '') {
+            $gemmaAnswer = trim($rawAnswer);
+            $gemmaUsed   = true;
+        }
+    }
+
+    $finalAnswer = ($gemmaUsed && $gemmaAnswer !== null) ? $gemmaAnswer : $deterministicAnswer;
+
+    echo json_encode([
+        'success'                 => true,
+        'intent'                  => 'DESTINATION_DISCOVERY',
+        'requires_gemma'          => true,
+        'verified_info_available' => true,
+        'topic'                   => 'Chennai Shopping Malls',
+        'verified_facts'          => [
+            'count'        => count($chosenDestinations),
+            'destinations' => $chosenDestinations
+        ],
+        'answer'                  => $finalAnswer,
+        'deterministic_answer'    => $deterministicAnswer,
+        'gemma_used'              => $gemmaUsed
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// --- Generic 5-Theme Destination Discovery Path ---
 
 $discoveryPhrases = [
     'places to visit', 'places to see', 'places to explore', 'places to go',

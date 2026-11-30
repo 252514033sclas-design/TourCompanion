@@ -66,7 +66,15 @@ class DestinationAliasMatchingTest {
             24 to "DakshinaChitra Heritage Museum",
             31 to "Semmozhi Poonga",
             36 to "Arignar Anna Zoological Park (Vandalur Zoo)",
-            50 to "Royapuram Railway Station"
+            50 to "Royapuram Railway Station",
+            51 to "VR Chennai",
+            52 to "Nexus Vijaya Mall",
+            53 to "Phoenix Marketcity Chennai",
+            54 to "Express Avenue",
+            55 to "Chennai Citi Centre",
+            56 to "Ampa Skywalk",
+            57 to "The Marina Mall",
+            58 to "Vivira Mall"
         )
 
         matcher = DestinationAliasMatcher.fromAliases(loadedAliases, canonicalMap)
@@ -532,5 +540,122 @@ class DestinationAliasMatchingTest {
         assertEquals("Triplicane", classification.transportIntent?.origin)
         assertEquals("Marina Beach", classification.transportIntent?.destination)
         assertNull("Should word must not be captured as route code", classification.transportIntent?.target)
+    }
+
+    // =========================================================================
+    // Mall Coverage Step 2: Marina Collision Verification
+    // =========================================================================
+
+    @Test
+    fun testMarinaCollision_MarinaVsTheMarinaMall() {
+        // Bare aliases
+        val rMarina = matcher.resolveDestination("Marina")
+        assertNotNull("Marina must resolve", rMarina)
+        assertEquals(1, rMarina!!.destinationId)
+        assertEquals("Marina Beach", rMarina.canonicalName)
+
+        val rMarinaBeach = matcher.resolveDestination("Marina Beach")
+        assertNotNull("Marina Beach must resolve", rMarinaBeach)
+        assertEquals(1, rMarinaBeach!!.destinationId)
+        assertEquals("Marina Beach", rMarinaBeach.canonicalName)
+
+        val rMarinaMall = matcher.resolveDestination("Marina Mall")
+        assertNotNull("Marina Mall must resolve", rMarinaMall)
+        assertEquals(57, rMarinaMall!!.destinationId)
+        assertEquals("The Marina Mall", rMarinaMall.canonicalName)
+
+        val rTheMarinaMall = matcher.resolveDestination("The Marina Mall")
+        assertNotNull("The Marina Mall must resolve", rTheMarinaMall)
+        assertEquals(57, rTheMarinaMall!!.destinationId)
+        assertEquals("The Marina Mall", rTheMarinaMall.canonicalName)
+
+        val rMarinaMallOmr = matcher.resolveDestination("Marina Mall OMR")
+        assertNotNull("Marina Mall OMR must resolve", rMarinaMallOmr)
+        assertEquals(57, rMarinaMallOmr!!.destinationId)
+        assertEquals("The Marina Mall", rMarinaMallOmr.canonicalName)
+
+        val rMarinaMallEgattur = matcher.resolveDestination("Marina Mall Egattur")
+        assertNotNull("Marina Mall Egattur must resolve", rMarinaMallEgattur)
+        assertEquals(57, rMarinaMallEgattur!!.destinationId)
+        assertEquals("The Marina Mall", rMarinaMallEgattur.canonicalName)
+
+        // Phrase / conversation queries
+        val rMarinaPhrase = matcher.resolveDestination("Tell me about Marina")
+        assertNotNull("Tell me about Marina must resolve", rMarinaPhrase)
+        assertEquals(1, rMarinaPhrase!!.destinationId)
+        assertEquals("Marina Beach", rMarinaPhrase.canonicalName)
+
+        val rMarinaMallPhrase = matcher.resolveDestination("Tell me about Marina Mall")
+        assertNotNull("Tell me about Marina Mall must resolve", rMarinaMallPhrase)
+        assertEquals(57, rMarinaMallPhrase!!.destinationId)
+        assertEquals("The Marina Mall", rMarinaMallPhrase.canonicalName)
+
+        val rHowToMarinaMall = matcher.resolveDestination("How do I get to Marina Mall?")
+        assertNotNull("How do I get to Marina Mall? must resolve", rHowToMarinaMall)
+        assertEquals(57, rHowToMarinaMall!!.destinationId)
+        assertEquals("The Marina Mall", rHowToMarinaMall.canonicalName)
+    }
+
+    @Test
+    fun testMallCoverageStep2_MallAliases() {
+        val rVr = matcher.resolveDestination("VR Mall")
+        assertNotNull(rVr)
+        assertEquals(51, rVr!!.destinationId)
+
+        val rVijaya = matcher.resolveDestination("Vijaya Mall")
+        assertNotNull(rVijaya)
+        assertEquals(52, rVijaya!!.destinationId)
+
+        val rPhoenix = matcher.resolveDestination("Phoenix Mall")
+        assertNotNull(rPhoenix)
+        assertEquals(53, rPhoenix!!.destinationId)
+
+        val rEa = matcher.resolveDestination("EA Mall")
+        assertNotNull(rEa)
+        assertEquals(54, rEa!!.destinationId)
+
+        val rCiti = matcher.resolveDestination("Citi Centre")
+        assertNotNull(rCiti)
+        assertEquals(55, rCiti!!.destinationId)
+
+        val rSkywalk = matcher.resolveDestination("Skywalk Mall")
+        assertNotNull(rSkywalk)
+        assertEquals(56, rSkywalk!!.destinationId)
+
+        val rVivira = matcher.resolveDestination("Vivira Mall")
+        assertNotNull(rVivira)
+        assertEquals(58, rVivira!!.destinationId)
+    }
+
+    @Test
+    fun testShoppingMallDiscovery_ClassifiedAsDestinationDiscovery() {
+        val discoveryQueries = listOf(
+            "What malls can I visit in Chennai?",
+            "Suggest a shopping mall in Chennai",
+            "What shopping malls are there?",
+            "I want to go shopping in Chennai",
+            "Show me shopping malls",
+            "Which malls can I visit?",
+            "Suggest some malls",
+            "Where can I go shopping?",
+            "Where can I shop in Chennai?",
+            "What malls are there in Chennai?"
+        )
+        for (q in discoveryQueries) {
+            val intent = QueryProcessor.classifyTravelIntent(q)
+            assertEquals("Query '$q' must be DESTINATION_DISCOVERY", TravelIntent.DESTINATION_DISCOVERY, intent.intent)
+        }
+
+        // Specific destination queries must NEVER be classified as generic discovery
+        val specificQueries = listOf(
+            "Tell me about VR Mall",
+            "Where is Phoenix Mall?",
+            "How do I reach Express Avenue?",
+            "Tell me about Marina Mall"
+        )
+        for (q in specificQueries) {
+            val intent = QueryProcessor.classifyTravelIntent(q)
+            assertTrue("Query '$q' must NOT be DESTINATION_DISCOVERY", intent.intent != TravelIntent.DESTINATION_DISCOVERY)
+        }
     }
 }
