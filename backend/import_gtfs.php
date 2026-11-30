@@ -274,4 +274,3 @@ fclose($fp);
 echo "Imported transfers: $transferCount\n\n";
 
 echo "=== GTFS IMPORT COMPLETE ===\n";
-

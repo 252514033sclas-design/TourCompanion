@@ -1278,21 +1278,81 @@ class QueryProcessor(context: Context) {
                                 }
                                 "Based on the available Chennai transport data, no routes matching $targetName were found."
                             } else {
-                                val limit = routes.take(5)
-                                val routesList = limit.joinToString("\n") { r ->
-                                    val modeStr = when (r.routeType) {
-                                        1 -> "Metro"
-                                        2 -> "Rail"
-                                        3 -> "Bus"
-                                        else -> "Transit"
-                                    }
-                                    val agencyStr = r.agencyName?.let { " - $it" } ?: ""
-                                    "• Route ${r.routeShortName}: ${r.routeLongName} [$modeStr]$agencyStr"
-                                }
-                                val moreNote = if (routes.size > 5) {
-                                    "\n(Showing 5 of ${routes.size} variants found in the static schedule database. Note: Schedules and real-time arrivals are not included in this static dataset.)"
+                                val firstTransfer = routes.firstOrNull()?.transferJourney
+                                if (firstTransfer != null) {
+                                    val leg1 = firstTransfer.leg1
+                                    val leg2 = firstTransfer.leg2
+                                    val xferStop = firstTransfer.transferStopName.ifBlank { firstTransfer.transferStopId }
+
+                                    val r1Raw = leg1.routeShortName.trim()
+                                    val r1 = if (r1Raw.startsWith("Bus ", ignoreCase = true)) r1Raw.substring(4).trim() else r1Raw
+                                    val leg1RouteName = r1.ifBlank { leg1.routeLongName.ifBlank { leg1.routeId } }
+
+                                    val r2Raw = leg2.routeShortName.trim()
+                                    val r2 = if (r2Raw.startsWith("Bus ", ignoreCase = true)) r2Raw.substring(4).trim() else r2Raw
+                                    val leg2RouteName = r2.ifBlank { leg2.routeLongName.ifBlank { leg2.routeId } }
+
+                                    val b1Stop = leg1.boardStopName.ifBlank { leg1.boardStopId }
+                                    val a1Stop = leg1.alightStopName.ifBlank { leg1.alightStopId }
+                                    val a2Stop = leg2.alightStopName.ifBlank { leg2.alightStopId }
+
+                                    "No direct bus was found. You can take a 2-bus route:\n\n" +
+                                        "1. Board Bus $leg1RouteName at $b1Stop and get down at $a1Stop.\n" +
+                                        "2. At $xferStop, change to Bus $leg2RouteName and get down at $a2Stop."
                                 } else {
-                                    "\n(Static route listing from Chennai public transport data. Note: Live tracking and real-time ETAs are not included.)"
+                                    val firstRoute = routes.first()
+                                    val isMetroOrSubway = firstRoute.routeType == 1 ||
+                                        intent.mode.equals("subway", ignoreCase = true) ||
+                                        intent.mode.equals("metro", ignoreCase = true)
+                                    val hasBoardAndAlight = !firstRoute.boardStopName.isNullOrBlank() &&
+                                        !firstRoute.alightStopName.isNullOrBlank()
+
+                                    if (!isMetroOrSubway && firstRoute.routeType == 3 && hasBoardAndAlight) {
+                                        val dirSuffix = when {
+                                            !firstRoute.headsign.isNullOrBlank() -> " toward ${firstRoute.headsign.trim()}"
+                                            firstRoute.routeLongName.contains(Regex("\\s+(?:TO|to)\\s+")) -> {
+                                                val parts = firstRoute.routeLongName.split(Regex("\\s+(?:TO|to)\\s+"))
+                                                if (parts.size == 2 && parts[1].isNotBlank()) " toward ${parts[1].trim()}" else ""
+                                            }
+                                            else -> ""
+                                        }
+                                        val rRaw = firstRoute.routeShortName.trim()
+                                        val rClean = if (rRaw.startsWith("Bus ", ignoreCase = true)) rRaw.substring(4).trim() else rRaw
+                                        val busName = rClean.ifBlank { firstRoute.routeLongName.ifBlank { firstRoute.routeId } }
+                                        val boardStop = firstRoute.boardStopName!!.trim().trimEnd('.')
+                                        val alightStop = firstRoute.alightStopName!!.trim().trimEnd('.')
+
+                                        "You can take Bus $busName$dirSuffix.\n\n" +
+                                            "Board at $boardStop\n" +
+                                            "and get down at $alightStop."
+                                    } else {
+                                        val limit = routes.take(5)
+                                        val routesList = limit.joinToString("\n") { r ->
+                                            val modeStr = when (r.routeType) {
+                                                1 -> "Metro"
+                                                2 -> "Rail"
+                                                3 -> "Bus"
+                                                else -> "Transit"
+                                            }
+                                            val agencyStr = r.agencyName?.let { " - $it" } ?: ""
+                                            "• Route ${r.routeShortName}: ${r.routeLongName} [$modeStr]$agencyStr"
+                                        }
+                                        val moreNote = if (routes.size > 5) {
+                                            "\n(Showing 5 of ${routes.size} variants found in the static schedule database. Note: Schedules and real-time arrivals are not included in this static dataset.)"
+                                        } else {
+                                            "\n(Static route listing from Chennai public transport data. Note: Live tracking and real-time ETAs are not included.)"
+                                        }
+                                        val heading = when {
+                                            !intent.target.isNullOrBlank() -> "matching routes for '$query':"
+                                            !intent.origin.isNullOrBlank() && !intent.destination.isNullOrBlank() ->
+                                                "verified direct routes from ${intent.origin} to ${intent.destination}:"
+                                            !intent.origin.isNullOrBlank() -> "matching routes serving '${intent.origin}':"
+                                            !intent.destination.isNullOrBlank() -> "matching routes serving '${intent.destination}':"
+                                            intent.mode != null -> "matching ${intent.mode} routes:"
+                                            else -> "matching routes for '$query':"
+                                        }
+                                        "Based on the available Chennai transport data, $heading\n$routesList$moreNote"
+                                    }
                                 }
                                 val heading = when {
                                     !intent.target.isNullOrBlank() -> "matching routes for '$query':"

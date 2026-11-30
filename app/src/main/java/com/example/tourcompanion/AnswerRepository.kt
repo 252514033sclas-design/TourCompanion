@@ -46,7 +46,12 @@ class AnswerRepository(
 
     private val appContext = context.applicationContext
 
-    suspend fun answer(question: String, userLat: Double? = null, userLon: Double? = null): Answer {
+    suspend fun answer(
+        question: String,
+        userLat: Double? = null,
+        userLon: Double? = null,
+        conversationHistory: List<ConversationMessage> = emptyList()
+    ): Answer {
         val trimmed = question.trim()
         if (trimmed.isEmpty()) {
             return Answer(getStringSafe(R.string.type_question_first, "Please type a question first."), Source.NONE)

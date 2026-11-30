@@ -14,4 +14,3 @@ The static public transport data used in Tour Companion (Semmozhi) is derived fr
 - This static data is a community-compiled compilation for offline and general traveler transit navigation within Chennai.
 - This application does not claim official endorsement, sponsorship, or partnership with MTC, CMRL, Southern Railway, or the Government of Tamil Nadu.
 - Schedules, routes, and operational stops are subject to operational changes by the respective public transit authorities.
-

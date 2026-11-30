@@ -226,4 +226,3 @@ try {
         "message" => "An internal error occurred while retrieving nearby stops"
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }
-

@@ -5,7 +5,8 @@ object AppConfig {
     const val BASE_URL = "http://172.23.176.210/tourcompanion/api/"
 
     /**
-     * Endpoint for AI / Semmozhi travel answers.
+     * Primary endpoint for AI / Semmozhi travel query and knowledge answers.
+     * Migrated to query.php (deterministic routing + grounded Gemma synthesis).
      */
     const val AI_PROXY_URL = "${BASE_URL}ask.php"
 

@@ -227,8 +227,13 @@ class Speaker(
                 }
 
                 // 5. Prefer Semmozhi female companion voices
+                val isInstalled = voice.features?.contains("notInstalled") != true
                 val isPreferredTarget = when {
-                    name.contains("ena-local") || name.contains("end-local") -> true
+                    isInstalled && !voice.isNetworkConnectionRequired && name == "en-us-x-msm00013-local" -> {
+                        score += 120
+                        false
+                    }
+                    name.contains("ena-local") -> true
                     name.contains("tac-local") -> true
                     name.contains("hia-local") || name.contains("hid-local") -> true
                     else -> false
