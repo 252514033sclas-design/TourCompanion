@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 /**
  * One place that decides how a question is answered using intent-driven routing:
@@ -19,7 +20,8 @@ class AnswerRepository(
     context: Context,
     private val transport: TransportRepository = AppServices.transportRepository(context.applicationContext),
     private val remote: AiAnswerClient = AiAnswerClient(AppConfig.AI_PROXY_URL),
-    private val local: QueryProcessor = AppServices.queryProcessor(context.applicationContext)
+    private val local: QueryProcessor = AppServices.queryProcessor(context.applicationContext),
+    private val location: AppLocationManager = AppServices.locationProvider(context.applicationContext)
 ) {
 
     companion object {
@@ -30,6 +32,12 @@ class AnswerRepository(
         const val DISTANCE_LOCATION_REQUIRED_MESSAGE = "To calculate the distance to a destination, Semmozhi needs your location. Please grant location access."
         const val DISTANCE_OFFLINE_MESSAGE = "Distance information requires a connection to the travel database."
         const val LOST_DISORIENTED_MESSAGE = "If you are lost or disoriented, please stay in a safe, well-lit area or call 112 for emergency help. Location-based navigation is not yet available."
+
+        const val LOCATION_DISABLED_MESSAGE = "Device location is turned off. Please enable location services on your device to continue."
+        const val LOCATION_FIX_UNAVAILABLE_MESSAGE = "Semmozhi is unable to get your current location right now. Please ensure you have a clear GPS signal and try again."
+
+        fun namedOriginRoutingLimitationMessage(targetName: String, originName: String): String =
+            "I can identify $targetName, but Semmozhi can't calculate a route from $originName yet. Your phone's current location is used only for distance estimates."
     }
 
     enum class Source { BACKEND, LOCAL, SMALL_TALK, NONE, TRANSPORT }
@@ -44,8 +52,18 @@ class AnswerRepository(
             return Answer(getStringSafe(R.string.type_question_first, "Please type a question first."), Source.NONE)
         }
 
+        // Contextual Destination Memory / Session Anaphora Resolution:
+        val hasAnaphora = local.hasAnaphoraReference(trimmed)
+        val beforeMemory = QueryProcessor.lastResolvedDestination?.canonicalName
+        val effectiveQuestion = local.resolveAnaphora(trimmed)
+
         // Deterministic Intent Classification
-        val classification = local.classifyTravelIntent(trimmed)
+        val classification = local.classifyTravelIntent(effectiveQuestion)
+        val resolvedDest = local.resolveDestination(effectiveQuestion)
+        val afterMemory = QueryProcessor.lastResolvedDestination?.canonicalName
+        val usedRemembered = hasAnaphora && beforeMemory != null && resolvedDest?.canonicalName == beforeMemory
+
+        Log.i("DestinationMemoryTrace", "Query: '$trimmed' | Effective: '$effectiveQuestion' | Intent: ${classification.intent} | ResolvedDest: ${resolvedDest?.canonicalName} | UsedRemembered: $usedRemembered | Memory: $afterMemory")
 
         // 1. EMERGENCY (highest priority — pre-empts all handlers, zero AI call, works 100% offline)
         if (classification.intent == TravelIntent.EMERGENCY) {
@@ -84,11 +102,26 @@ class AnswerRepository(
         // 4. LOCATION-DEPENDENT INTENTS
         when (classification.intent) {
             TravelIntent.NEARBY_ATTRACTIONS -> {
-                if (userLat == null || userLon == null) {
-                    return Answer(NEARBY_ATTRACTIONS_UNAVAILABLE, Source.LOCAL)
+                var lat = userLat
+                var lon = userLon
+                if ((lat == null || lon == null) && location.hasLocationPermission() && location.isLocationEnabled()) {
+                    val fresh = location.getFreshCoordinates() ?: location.getLastKnownCoordinates()
+                    if (fresh != null) {
+                        lat = fresh.first
+                        lon = fresh.second
+                    }
+                }
+                if (lat == null || lon == null) {
+                    val message = when {
+                        !location.hasLocationPermission() -> NEARBY_ATTRACTIONS_UNAVAILABLE
+                        location.isLocationManagerAvailable() && !location.isLocationEnabled() -> LOCATION_DISABLED_MESSAGE
+                        location.isLocationManagerAvailable() -> LOCATION_FIX_UNAVAILABLE_MESSAGE
+                        else -> NEARBY_ATTRACTIONS_UNAVAILABLE
+                    }
+                    return Answer(message, Source.LOCAL)
                 }
                 // Phase 6A: One-time current-location resolution -> destinations-nearby.php
-                val nearbyResult = remote.askNearby(trimmed, userLat, userLon)
+                val nearbyResult = remote.askNearby(trimmed, lat, lon)
                 if (nearbyResult != null && nearbyResult.answer.isNotBlank()) {
                     return Answer(nearbyResult.answer, Source.BACKEND)
                 }
@@ -98,11 +131,54 @@ class AnswerRepository(
                 )
             }
             TravelIntent.DISTANCE_DIRECTIONS -> {
-                if (userLat == null || userLon == null) {
-                    return Answer(DISTANCE_LOCATION_REQUIRED_MESSAGE, Source.LOCAL)
+                // Priority 5A: Transparent limitation for named-origin -> named-destination routing
+                val compoundResult = local.resolveCompoundDestinations(effectiveQuestion)
+                    ?: QueryProcessor.aliasMatcher?.resolveCompoundDestinations(effectiveQuestion)
+
+                if (compoundResult != null && compoundResult.origin != null) {
+                    val originName = compoundResult.origin.canonicalName
+                    val targetName = compoundResult.target.canonicalName
+                    return Answer(
+                        namedOriginRoutingLimitationMessage(targetName, originName),
+                        Source.LOCAL
+                    )
+                }
+
+                // Resolve target destination before requesting GPS or hitting network
+                val resolvedTarget = compoundResult?.target
+                    ?: local.resolveDestination(effectiveQuestion)
+                    ?: QueryProcessor.aliasMatcher?.resolveDestination(effectiveQuestion)
+
+                if (resolvedTarget == null) {
+                    val candidate = QueryProcessor.extractCandidateTarget(effectiveQuestion)
+                    val targetDisplay = if (!candidate.isNullOrBlank()) candidate else effectiveQuestion
+                    return Answer(
+                        "I could not find a verified Chennai destination matching '$targetDisplay'.",
+                        Source.LOCAL
+                    )
+                }
+
+                var lat = userLat
+                var lon = userLon
+                if ((lat == null || lon == null) && location.hasLocationPermission() && location.isLocationEnabled()) {
+                    val fresh = location.getFreshCoordinates() ?: location.getLastKnownCoordinates()
+                    if (fresh != null) {
+                        lat = fresh.first
+                        lon = fresh.second
+                    }
+                }
+                if (lat == null || lon == null) {
+                    val message = when {
+                        !location.hasLocationPermission() -> DISTANCE_LOCATION_REQUIRED_MESSAGE
+                        location.isLocationManagerAvailable() && !location.isLocationEnabled() -> LOCATION_DISABLED_MESSAGE
+                        location.isLocationManagerAvailable() -> LOCATION_FIX_UNAVAILABLE_MESSAGE
+                        else -> DISTANCE_LOCATION_REQUIRED_MESSAGE
+                    }
+                    return Answer(message, Source.LOCAL)
                 }
                 // Phase 6B: Distance from current location -> destinations-distance.php
-                val distanceResult = remote.askDistance(trimmed, userLat, userLon)
+                val targetQuery = resolvedTarget.canonicalName
+                val distanceResult = remote.askDistance(targetQuery, lat, lon)
                 if (distanceResult != null && distanceResult.answer.isNotBlank()) {
                     return Answer(distanceResult.answer, Source.BACKEND)
                 }
@@ -114,6 +190,26 @@ class AnswerRepository(
             else -> { /* Proceed to backend / knowledge query routing */ }
         }
 
+        // Priority 5A double safety: prevent named-origin routing from leaking to general knowledge
+        val compoundCheck = local.resolveCompoundDestinations(effectiveQuestion)
+            ?: QueryProcessor.aliasMatcher?.resolveCompoundDestinations(effectiveQuestion)
+        if (compoundCheck != null && compoundCheck.origin != null) {
+            val lower = effectiveQuestion.lowercase(Locale.ROOT)
+            val isRoutingQuery = lower.contains("get to") || lower.contains("go to") ||
+                lower.contains("reach") || lower.contains("directions") ||
+                lower.contains("from") || lower.contains("to") ||
+                lower.contains("route") || lower.contains("way")
+            if (isRoutingQuery) {
+                return Answer(
+                    namedOriginRoutingLimitationMessage(
+                        compoundCheck.target.canonicalName,
+                        compoundCheck.origin.canonicalName
+                    ),
+                    Source.LOCAL
+                )
+            }
+        }
+
         // 5. DESTINATION, TRAVEL TIPS, BUDGET, SAFETY, AND GENERAL QUERIES
         val userId = try {
             if (Session.isLoggedIn(appContext)) Session.userId(appContext) else 0L
@@ -122,7 +218,7 @@ class AnswerRepository(
         }
 
         // Backend answer first when available (ask.php connected to verified MySQL destinations/tips + Gemma synthesis)
-        val backendResult = remote.ask(trimmed, userId)
+        val backendResult = remote.ask(effectiveQuestion, userId)
         if (backendResult != null) {
             Log.d("AnswerRepository", "Backend returned: topic=${backendResult.topic}, specific=${backendResult.isSpecificTip}, ai=${backendResult.isAiGenerated}")
 
@@ -132,19 +228,19 @@ class AnswerRepository(
             }
 
             // If backend had no specific tip, check SmallTalk fallback
-            SmallTalk.reply(trimmed)?.let {
+            SmallTalk.reply(effectiveQuestion)?.let {
                 return Answer(it, Source.SMALL_TALK)
             }
 
             // If query is about a known destination or requires destination data,
             // prevent misleading travel-tip fallback
-            if (local.isDestinationQuery(trimmed) || classification.requiresDestinationData) {
+            if (local.isDestinationQuery(effectiveQuestion) || classification.requiresDestinationData) {
                 return Answer(DESTINATION_OFFLINE_MESSAGE, Source.LOCAL)
             }
 
             // Check local SQLite as fallback
             val localTip = withContext(Dispatchers.Default) {
-                local.processQuery(trimmed)
+                local.processQuery(effectiveQuestion)
             }
             if (localTip != null) {
                 return Answer(localTip.answer, Source.LOCAL)
@@ -155,21 +251,21 @@ class AnswerRepository(
         }
 
         // 6. LOCAL FALLBACK when backend is unavailable (offline, network error, timeout)
-        Log.d("AnswerRepository", "Backend unavailable; using local fallback for '$trimmed'")
+        Log.d("AnswerRepository", "Backend unavailable; using local fallback for '$effectiveQuestion'")
 
         // SmallTalk fallback
-        SmallTalk.reply(trimmed)?.let {
+        SmallTalk.reply(effectiveQuestion)?.let {
             return Answer(it, Source.SMALL_TALK)
         }
 
         // Destination offline protection
-        if (local.isDestinationQuery(trimmed) || classification.requiresDestinationData) {
+        if (local.isDestinationQuery(effectiveQuestion) || classification.requiresDestinationData) {
             return Answer(DESTINATION_OFFLINE_MESSAGE, Source.LOCAL)
         }
 
         // Local SQLite travel tips database
         val localTip = withContext(Dispatchers.Default) {
-            local.processQuery(trimmed)
+            local.processQuery(effectiveQuestion)
         }
         if (localTip != null) {
             return Answer(localTip.answer, Source.LOCAL)

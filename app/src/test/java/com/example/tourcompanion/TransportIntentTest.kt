@@ -239,6 +239,77 @@ class TransportIntentTest {
     }
 
     // =========================================================================
+    // Priority 4: Transport question parsing runtime verification
+    // =========================================================================
+
+    @Test
+    fun testPriority4_Runtime_WhichBusShouldITakeFromTriplicaneToMarinaBeach() = runBlocking {
+        val query = "Which bus should I take from Triplicane to Marina Beach?"
+        val intent = QueryProcessor.detectTransportIntent(query)
+        assertEquals(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, intent.subIntent)
+        assertNull("English word 'should' must not be route target", intent.target)
+        assertEquals("Triplicane", intent.origin)
+        assertEquals("Marina Beach", intent.destination)
+
+        val answer = QueryProcessor.processTransportQuery(intent, transportRepo)
+        assertFalse("Answer must not search for 'should'", answer.contains("'should'"))
+        assertTrue("Answer must mention Triplicane", answer.contains("Triplicane"))
+        assertTrue("Answer must return verified MTC routes", answer.contains("Route 13") || answer.contains("Route 27B"))
+    }
+
+    @Test
+    fun testPriority4_Runtime_WhichBusGoesFromTriplicaneToMarinaBeach() = runBlocking {
+        val query = "Which bus goes from Triplicane to Marina Beach?"
+        val intent = QueryProcessor.detectTransportIntent(query)
+        assertEquals(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, intent.subIntent)
+        assertNull(intent.target)
+        assertEquals("Triplicane", intent.origin)
+        assertEquals("Marina Beach", intent.destination)
+
+        val answer = QueryProcessor.processTransportQuery(intent, transportRepo)
+        assertTrue("Answer must mention Triplicane", answer.contains("Triplicane"))
+        assertTrue("Answer must return verified MTC routes", answer.contains("Route 13") || answer.contains("Route 27B"))
+    }
+
+    @Test
+    fun testPriority4_Runtime_WhichBusIs21G() = runBlocking {
+        val query = "Which bus is 21G?"
+        val intent = QueryProcessor.detectTransportIntent(query)
+        assertEquals(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, intent.subIntent)
+        assertEquals("21G", intent.target)
+
+        val answer = QueryProcessor.processTransportQuery(intent, transportRepo)
+        assertTrue(answer.contains("matching routes for '21G':"))
+        assertTrue(answer.contains("Route 21G:"))
+        assertTrue(answer.contains("[Bus]"))
+    }
+
+    @Test
+    fun testPriority4_Runtime_TellMeAboutBus102() = runBlocking {
+        val query = "Tell me about bus 102."
+        val intent = QueryProcessor.detectTransportIntent(query)
+        assertEquals(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, intent.subIntent)
+        assertEquals("102", intent.target)
+
+        val answer = QueryProcessor.processTransportQuery(intent, transportRepo)
+        assertTrue(answer.contains("matching routes for '102':"))
+        assertTrue(answer.contains("Route 102:"))
+        assertTrue(answer.contains("[Bus]"))
+    }
+
+    @Test
+    fun testPriority4_Runtime_CanIUseTheMetroToGetThere() = runBlocking {
+        val query = "Can I use the metro to get there?"
+        val intent = QueryProcessor.detectTransportIntent(query)
+        assertEquals(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, intent.subIntent)
+        assertNull(intent.target)
+        assertEquals("subway", intent.mode)
+
+        val answer = QueryProcessor.processTransportQuery(intent, transportRepo)
+        assertTrue(answer.contains("matching subway routes:") || answer.contains("Metro") || answer.contains("Rail"))
+    }
+
+    // =========================================================================
     // 4. Phase 5: Location Validation & Permission Requirement Tests
     // =========================================================================
 

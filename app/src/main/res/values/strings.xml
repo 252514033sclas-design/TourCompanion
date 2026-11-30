@@ -139,9 +139,20 @@
     <string name="delete_done">Your account and its data were deleted.</string>
 
     <!-- Home -->
-    <string name="home_greeting_guest">Vanakkam 👋</string>
+    <string name="home_greeting_guest">Vanakkam, Traveller 👋</string>
+    <!-- Voice Lab -->
+    <string name="voice_lab_title">Voice settings</string>
+    <string name="voice_lab_subtitle">Choose Semmozhi\'s voice, pitch, and speed for each language</string>
+    <string name="sample_en">Vanakkam! I\'m Semmozhi, your travel companion. The Marina Beach is lovely at sunset.</string>
+    <string name="sample_ta">வணக்கம்! நான் செம்மொழி, உங்கள் பயணத் தோழி. மாலை நேரத்தில் மெரினா கடற்கரை அழகாக இருக்கும்.</string>
+    <string name="sample_hi">नमस्ते! मैं सेम्मोझी हूँ, आपकी यात्रा साथी। सूर्यास्त के समय मरीना बीच बहुत सुंदर होता है।</string>
+    <string name="tts_install_help">Install more voices: Settings → Additional settings → Language → Text-to-speech output → Google Speech Services → Install voice data</string>
+    <string name="open_tts_settings">Open TTS settings</string>
     <string name="home_greeting_named">Vanakkam, %1$s 👋</string>
     <string name="home_hero_title">Where to next?</string>
+    <string name="home_hero_subtitle">Your Chennai travel buddy</string>
+    <string name="emergency_sub_text">Police · Ambulance · Fire</string>
+    <string name="chat_fab_content_desc">Chat with Semmozhi</string>
     <string name="home_input_hint">Ask Semmozhi anything…</string>
     <string name="home_ask_button">Ask Semmozhi</string>
     <string name="home_says_title">● Semmozhi says</string>

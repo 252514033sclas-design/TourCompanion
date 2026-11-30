@@ -386,7 +386,7 @@ if ($matchedTopic === null) {
 
     $bestTip = null;
     $bestScore = 0;
-    $weakWords = ['help', 'find', 'place', 'safe', 'person', 'public', 'plan', 'visit', 'travel', 'trip'];
+    $weakWords = ['help', 'find', 'place', 'safe', 'person', 'public', 'plan', 'visit', 'travel', 'trip', 'mall', 'park', 'street', 'route', 'road'];
 
     if ($result) {
         while ($row = $result->fetch_assoc()) {
@@ -414,7 +414,7 @@ if ($matchedTopic === null) {
                     } else {
                         foreach ($contentTokens as $ct) {
                             if (mb_strlen($ct, 'UTF-8') > 3 && rtrim($ct, 's') === rtrim($normKw, 's')) {
-                                $score += 50;
+                                $score += in_array($normKw, $weakWords, true) ? 20 : 50;
                                 break;
                             }
                         }

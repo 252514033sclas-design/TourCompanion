@@ -61,7 +61,8 @@
         <activity
             android:name=".AskSemmozhiActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- Safety Check-in Screen -->
         <activity
@@ -126,6 +127,11 @@
             android:screenOrientation="portrait" />
 
         <activity
+            android:name=".VoiceLabActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
             android:name=".SettingsActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
@@ -142,6 +148,11 @@
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Standalone Semmozhi 3D Prototype -->
+        <activity
+            android:name=".Semmozhi3DTestActivity"
+            android:exported="true"
+            android:screenOrientation="portrait" />
     </application>
 
 </manifest>

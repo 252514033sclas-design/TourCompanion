@@ -62,7 +62,11 @@ class DestinationAliasMatchingTest {
             17 to "Armenian Church",
             18 to "Thousand Lights Mosque",
             19 to "Ripon Building",
-            20 to "Our Lady of Light Church (Luz Church)"
+            20 to "Our Lady of Light Church (Luz Church)",
+            24 to "DakshinaChitra Heritage Museum",
+            31 to "Semmozhi Poonga",
+            36 to "Arignar Anna Zoological Park (Vandalur Zoo)",
+            50 to "Royapuram Railway Station"
         )
 
         matcher = DestinationAliasMatcher.fromAliases(loadedAliases, canonicalMap)
@@ -367,5 +371,166 @@ class DestinationAliasMatchingTest {
         QueryProcessor.initAliasesAsync(apiClient)
         // Ensure QueryProcessor can be queried safely immediately after
         assertTrue(QueryProcessor.isDestinationQuery("Marina Beach"))
+    }
+
+    // =========================================================================
+    // 7. Compound Origin -> Destination Resolution Tests (Priority 2)
+    // =========================================================================
+
+    @Test
+    fun testCompound_MarinaBeachToSemmozhiPoonga_SelectsSemmozhiPoonga() {
+        // "I'm at Marina Beach. How far is Semmozhi Poonga?" -> target: Semmozhi Poonga
+        val result = matcher.resolveDestination("I'm at Marina Beach. How far is Semmozhi Poonga?")
+        assertNotNull("Must resolve destination", result)
+        assertEquals(31, result!!.destinationId)
+        assertTrue("Target must be Semmozhi Poonga", result.canonicalName.contains("Semmozhi Poonga"))
+    }
+
+    @Test
+    fun testCompound_FromMarinaBeachToKapaleeshwararTemple_SelectsKapaleeshwarar() {
+        // "From Marina Beach to Kapaleeshwarar Temple" -> target: Kapaleeshwarar Temple
+        val result = matcher.resolveDestination("From Marina Beach to Kapaleeshwarar Temple")
+        assertNotNull("Must resolve destination", result)
+        assertEquals(2, result!!.destinationId)
+        assertTrue("Target must be Kapaleeshwarar Temple", result.canonicalName.contains("Kapaleeshwarar"))
+    }
+
+    @Test
+    fun testCompound_NearValluvarKottamToMarinaBeach_SelectsMarinaBeach() {
+        // "I am near Valluvar Kottam. How do I get to Marina Beach?" -> target: Marina Beach
+        val result = matcher.resolveDestination("I am near Valluvar Kottam. How do I get to Marina Beach?")
+        assertNotNull("Must resolve destination", result)
+        assertEquals(1, result!!.destinationId)
+        assertEquals("Marina Beach", result.canonicalName)
+    }
+
+    @Test
+    fun testSingleDestination_HowFarIsMarinaBeachFromMe_SelectsMarinaBeach() {
+        // "How far is Marina Beach from me?" -> target: Marina Beach
+        val result = matcher.resolveDestination("How far is Marina Beach from me?")
+        assertNotNull("Must resolve destination", result)
+        assertEquals(1, result!!.destinationId)
+        assertEquals("Marina Beach", result.canonicalName)
+    }
+
+    @Test
+    fun testSingleDestination_TellMeAboutMarinaBeach_SelectsMarinaBeach() {
+        // "Tell me about Marina Beach." -> target: Marina Beach
+        val result = matcher.resolveDestination("Tell me about Marina Beach.")
+        assertNotNull("Must resolve destination", result)
+        assertEquals(1, result!!.destinationId)
+        assertEquals("Marina Beach", result.canonicalName)
+    }
+
+    @Test
+    fun testLostQuery_LostNearMarinaBeach_ClassifiesAsLostDisoriented() {
+        // "I'm lost near Marina Beach. What should I do?" -> Priority 1 LOST_DISORIENTED takes precedence
+        val classification = QueryProcessor.classifyTravelIntent("I'm lost near Marina Beach. What should I do?")
+        assertEquals(TravelIntent.LOST_DISORIENTED, classification.intent)
+        assertTrue(classification.requiresLocation)
+    }
+
+    // =========================================================================
+    // 8. Priority 5A: Honest Origin Handling Tests
+    // =========================================================================
+
+    @Test
+    fun testPriority5A_Test1_ImAtMarinaBeachHowDoIGetToKapaleeshwararTemple() {
+        val query = "I'm at Marina Beach. How do I get to Kapaleeshwarar Temple?"
+        val compound = matcher.resolveCompoundDestinations(query)
+        assertNotNull("Compound resolution must not be null", compound)
+        assertNotNull("Origin must be extracted", compound!!.origin)
+        assertNotNull("Target must be extracted", compound.target)
+        assertEquals("Marina Beach", compound.origin!!.canonicalName)
+        assertTrue("Target must be Kapaleeshwarar Temple", compound.target.canonicalName.contains("Kapaleeshwarar"))
+
+        val classification = QueryProcessor.classifyTravelIntent(query)
+        assertEquals(TravelIntent.DISTANCE_DIRECTIONS, classification.intent)
+
+        // Verify honest limitation message format
+        val limitationMsg = AnswerRepository.namedOriginRoutingLimitationMessage(
+            compound.target.canonicalName,
+            compound.origin!!.canonicalName
+        )
+        assertTrue(limitationMsg.contains("can't calculate a route from Marina Beach"))
+        assertTrue(limitationMsg.contains("phone's current location is used only for distance estimates"))
+        assertFalse(limitationMsg.contains("5.3 km"))
+    }
+
+    @Test
+    fun testPriority5A_Test2_HowDoIGetFromMarinaBeachToKapaleeshwararTemple() {
+        val query = "How do I get from Marina Beach to Kapaleeshwarar Temple?"
+        val compound = matcher.resolveCompoundDestinations(query)
+        assertNotNull("Compound resolution must not be null", compound)
+        assertEquals("Marina Beach", compound!!.origin?.canonicalName)
+        assertTrue("Target must be Kapaleeshwarar Temple", compound.target.canonicalName.contains("Kapaleeshwarar"))
+
+        val classification = QueryProcessor.classifyTravelIntent(query)
+        assertEquals(TravelIntent.DISTANCE_DIRECTIONS, classification.intent)
+    }
+
+    @Test
+    fun testPriority5A_Test3_FromMarinaBeachToKapaleeshwararTemple() {
+        val query = "From Marina Beach to Kapaleeshwarar Temple"
+        val compound = matcher.resolveCompoundDestinations(query)
+        assertNotNull("Compound resolution must not be null", compound)
+        assertEquals("Marina Beach", compound!!.origin?.canonicalName)
+        assertTrue("Target must be Kapaleeshwarar Temple", compound.target.canonicalName.contains("Kapaleeshwarar"))
+
+        val classification = QueryProcessor.classifyTravelIntent(query)
+        assertEquals(TravelIntent.DISTANCE_DIRECTIONS, classification.intent)
+    }
+
+    @Test
+    fun testPriority5A_Test4_HowFarIsMarinaBeachFromMe_PreservedGpsDistance() {
+        val query = "How far is Marina Beach from me?"
+        val compound = matcher.resolveCompoundDestinations(query)
+        assertNotNull("Must resolve destination", compound)
+        assertEquals("Marina Beach", compound!!.target.canonicalName)
+        assertNull("Origin must be null for 'from me'", compound.origin)
+
+        val classification = QueryProcessor.classifyTravelIntent(query)
+        assertEquals(TravelIntent.DISTANCE_DIRECTIONS, classification.intent)
+        assertTrue(classification.requiresLocation)
+    }
+
+    @Test
+    fun testPriority5A_Test5_TellMeAboutMarinaBeach_NormalDestinationInfo() {
+        val query = "Tell me about Marina Beach."
+        val compound = matcher.resolveCompoundDestinations(query)
+        assertNotNull("Must resolve destination", compound)
+        assertEquals("Marina Beach", compound!!.target.canonicalName)
+        assertNull("Origin must be null", compound.origin)
+
+        val classification = QueryProcessor.classifyTravelIntent(query)
+        assertEquals(TravelIntent.DESTINATION_DETAILS, classification.intent)
+        assertFalse("Must not be distance intent", classification.requiresLocation)
+    }
+
+    @Test
+    fun testPriority5A_Test6_ImLostNearMarinaBeach_PreservedLostDisoriented() {
+        val query = "I'm lost near Marina Beach."
+        val classification = QueryProcessor.classifyTravelIntent(query)
+        assertEquals(TravelIntent.LOST_DISORIENTED, classification.intent)
+        assertTrue(classification.requiresLocation)
+    }
+
+    @Test
+    fun testPriority5A_Test7_WhatCanIVisitAroundMe_PreservedNearbyAttractions() {
+        val query = "What can I visit around me?"
+        val classification = QueryProcessor.classifyTravelIntent(query)
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, classification.intent)
+        assertTrue(classification.requiresLocation)
+    }
+
+    @Test
+    fun testPriority5A_Test8_WhichBusShouldITakeFromTriplicaneToMarinaBeach_PreservedTransportRouteSearch() {
+        val query = "Which bus should I take from Triplicane to Marina Beach?"
+        val classification = QueryProcessor.classifyTravelIntent(query)
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, classification.intent)
+        assertNotNull(classification.transportIntent)
+        assertEquals("Triplicane", classification.transportIntent?.origin)
+        assertEquals("Marina Beach", classification.transportIntent?.destination)
+        assertNull("Should word must not be captured as route code", classification.transportIntent?.target)
     }
 }

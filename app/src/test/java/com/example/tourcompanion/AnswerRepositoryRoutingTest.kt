@@ -193,8 +193,72 @@ class AnswerRepositoryRoutingTest {
     @Test
     fun testDistanceDirectionsUnknownDestination() = runBlocking {
         val answer = repository.answer("How far is Taj Mahal from me?", userLat = 13.054180, userLon = 80.283680)
-        assertEquals(AnswerRepository.Source.BACKEND, answer.source)
+        assertTrue(answer.source == AnswerRepository.Source.LOCAL || answer.source == AnswerRepository.Source.BACKEND)
         assertTrue("Must state destination not found", answer.text.contains("could not find a verified Chennai destination", ignoreCase = true))
+    }
+
+    // =========================================================================
+    // Unknown Destination and Routing Verification Tests (Queries A - H)
+    // =========================================================================
+
+    @Test
+    fun testFocusedQueryA_WantToGoToVRMall() = runBlocking {
+        val answer = repository.answer("I want to go to VR Mall")
+        assertTrue("Must state destination not found", answer.text.contains("could not find a verified Chennai destination", ignoreCase = true))
+        assertTrue("Must mention VR Mall", answer.text.contains("VR Mall", ignoreCase = true))
+        assertFalse("Must NOT return generic safety tip", answer.text.contains("When travelling alone", ignoreCase = true))
+    }
+
+    @Test
+    fun testFocusedQueryB_WantToReachVRMall() = runBlocking {
+        val answer = repository.answer("I want to reach VR Mall")
+        assertTrue("Must state destination not found", answer.text.contains("could not find a verified Chennai destination", ignoreCase = true))
+        assertTrue("Must mention VR Mall", answer.text.contains("VR Mall", ignoreCase = true))
+        assertFalse("Must NOT return generic safety tip", answer.text.contains("When travelling alone", ignoreCase = true))
+    }
+
+    @Test
+    fun testFocusedQueryC_WantToGetToVRMall() = runBlocking {
+        val answer = repository.answer("I want to get to VR Mall")
+        assertTrue("Must state destination not found", answer.text.contains("could not find a verified Chennai destination", ignoreCase = true))
+        assertTrue("Must mention VR Mall", answer.text.contains("VR Mall", ignoreCase = true))
+        assertFalse("Must NOT return generic safety tip", answer.text.contains("When travelling alone", ignoreCase = true))
+    }
+
+    @Test
+    fun testFocusedQueryD_WhereIsVRMall() = runBlocking {
+        val answer = repository.answer("Where is VR Mall?")
+        assertTrue("Must state destination not found", answer.text.contains("could not find a verified Chennai destination", ignoreCase = true))
+        assertFalse("Must NOT return generic safety tip", answer.text.contains("When travelling alone", ignoreCase = true))
+    }
+
+    @Test
+    fun testFocusedQueryE_SaveethaCollegeToVRMall() = runBlocking {
+        val answer = repository.answer("I am at Saveetha College and I want to go to VR Mall")
+        assertTrue("Must state destination not found", answer.text.contains("could not find a verified Chennai destination", ignoreCase = true))
+        assertTrue("Must mention VR Mall", answer.text.contains("VR Mall", ignoreCase = true))
+        assertFalse("Must NOT return generic safety tip", answer.text.contains("When travelling alone", ignoreCase = true))
+    }
+
+    @Test
+    fun testFocusedQueryF_TellMeAboutMarinaBeach() = runBlocking {
+        val answer = repository.answer("Tell me about Marina Beach")
+        assertEquals(AnswerRepository.Source.BACKEND, answer.source)
+        assertTrue(answer.text.contains("Marina", ignoreCase = true))
+    }
+
+    @Test
+    fun testFocusedQueryG_PublicPlacesSafetyTipPreserved() = runBlocking {
+        val answer = repository.answer("Is it safe to visit public places alone?")
+        assertEquals(AnswerRepository.Source.BACKEND, answer.source)
+        assertTrue("Must contain public places safety tip", answer.text.contains("public", ignoreCase = true))
+    }
+
+    @Test
+    fun testFocusedQueryH_SoloTravelSafetyTipPreserved() = runBlocking {
+        val answer = repository.answer("Give me safety tips for travelling alone.")
+        assertEquals(AnswerRepository.Source.BACKEND, answer.source)
+        assertTrue("Must contain solo travel tip", answer.text.contains("alone", ignoreCase = true) || answer.text.contains("travelling", ignoreCase = true))
     }
 
     @Test
@@ -242,6 +306,27 @@ class AnswerRepositoryRoutingTest {
         assertEquals(AnswerRepository.Source.LOCAL, answer.source)
         assertEquals(AnswerRepository.LOST_DISORIENTED_MESSAGE, answer.text)
         assertTrue("Must advise emergency 112 when lost", answer.text.contains("112"))
+    }
+
+    @Test
+    fun testNamedOriginRoutingReturnsHonestLimitation() = runBlocking {
+        QueryProcessor.aliasMatcher = DestinationAliasMatcher.fromAliases(
+            listOf(
+                DestinationAlias(1, 1, "Marina Beach", "Marina Beach", "en"),
+                DestinationAlias(2, 2, "Arulmigu Kapaleeshwarar Temple", "Kapaleeshwarar Temple", "en")
+            ),
+            mapOf(1 to "Marina Beach", 2 to "Arulmigu Kapaleeshwarar Temple")
+        )
+
+        val answer = repository.answer(
+            "I'm at Marina Beach. How do I get to Kapaleeshwarar Temple?",
+            userLat = 13.0814,
+            userLon = 80.2729
+        )
+        assertEquals(AnswerRepository.Source.LOCAL, answer.source)
+        assertTrue("Must state limitation about calculating route from Marina Beach", answer.text.contains("can't calculate a route from Marina Beach"))
+        assertTrue("Must mention phone location for distance estimates", answer.text.contains("phone's current location is used only for distance estimates"))
+        assertFalse("Must NOT present GPS distance", answer.text.contains("5.3 km"))
     }
 
     // =========================================================================

@@ -5,6 +5,7 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import java.text.Normalizer
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -98,6 +99,17 @@ class QueryProcessor(context: Context) {
 
     fun isDestinationQuery(question: String): Boolean = Companion.isDestinationQuery(question)
 
+    fun resolveDestination(question: String): AliasMatchResult? = Companion.resolveDestination(question)
+
+    fun resolveAnaphora(question: String): String = Companion.resolveAnaphora(question)
+
+    fun hasAnaphoraReference(question: String): Boolean = Companion.hasAnaphoraReference(question)
+
+    fun clearSessionDestination() = Companion.clearSessionDestination()
+
+    fun resolveCompoundDestinations(question: String): CompoundRoutingResult? =
+        Companion.resolveCompoundDestinations(question)
+
     fun detectTransportIntent(question: String): TransportIntent = Companion.detectTransportIntent(question)
 
     fun classifyTravelIntent(question: String): TravelIntentResult = Companion.classifyTravelIntent(question)
@@ -147,13 +159,22 @@ class QueryProcessor(context: Context) {
             RegexOption.IGNORE_CASE
         )
 
+        private val ROUTE_CODE_REGEX = Regex(
+            "^(?:AC[ -]?)?[0-9]{1,8}[A-Za-z]{0,3}$|^[A-Za-z]{1,3}[ -]?[0-9]{1,8}[A-Za-z]{0,3}$",
+            RegexOption.IGNORE_CASE
+        )
+
+        private val NON_ROUTE_WORDS = setOf(
+            "1st", "2nd", "3rd", "am", "pm", "km", "m", "hour", "hours", "min", "mins"
+        )
+
         private val EXPLICIT_ROUTE_PREFIX_REGEX = Regex(
-            "\\b(?:route|bus|bus\\s+no\\.?|bus\\s+number)\\s+([0-9a-zA-Z\\-]+)\\b",
+            "\\b(?:route|bus|bus\\s+no\\.?|bus\\s+number|route\\s+no\\.?|route\\s+number|bus\\s+is|route\\s+is)\\s+([0-9a-zA-Z\\-]+)\\b",
             RegexOption.IGNORE_CASE
         )
 
         private val STANDALONE_ROUTE_CODE_QUERY_REGEX = Regex(
-            "^(?:what is|tell me about|info on|details for|about)?\\s*(?:the\\s+)?([0-9]{1,4}[A-Za-z]{1,3}|[A-Za-z]{1,3}[0-9]{1,4}[A-Za-z]?)\\??$",
+            "^(?:what is|tell me about|info on|details for|about)?\\s*(?:the\\s+)?([0-9]{1,8}[A-Za-z]{0,3}|[A-Za-z]{1,3}[0-9]{1,8}[A-Za-z]{0,3})\\??$",
             RegexOption.IGNORE_CASE
         )
 
@@ -177,7 +198,8 @@ class QueryProcessor(context: Context) {
             listOf("kapaleeshwarar", "kapaleeswarar", "kapaleeswar", "mylapore temple", "arulmigu kapaleeshwarar", "கபாலீஸ்வரர்", "कपालेश्वर", "कपालीश्वर"),
             listOf("fort st george", "fort st. george", "st mary's church", "st marys church", "st mary", "புனித ஜார்ஜ்", "फोर्ट सेंट जॉर्ज"),
             listOf("government museum", "egmore museum", "national art gallery", "madras museum", "அருங்காட்சியகம்", "எழும்பூர் அருங்காட்சியகம்", "एग्मोर संग्रहालय"),
-            listOf("besant nagar beach", "besant nagar", "elliot's beach", "elliots beach", "elliot beach", "bessy beach", "பெசன்ட் நகர்", "इलियट्स बीच", "इलियट्स")
+            listOf("besant nagar beach", "besant nagar", "elliot's beach", "elliots beach", "elliot beach", "bessy beach", "பெசன்ட் நகர்", "इलियट्स बीच", "इलियट्स"),
+            listOf("valluvar kottam", "valluvar", "வள்ளுவர் கோட்டம்", "வள்ளுவர்", "वल्लुवर कोट्टम", "वल्लुवर")
         )
 
         private const val TAG = "QueryProcessor"
@@ -249,6 +271,159 @@ class QueryProcessor(context: Context) {
             }
         }
 
+        @Volatile
+        var lastResolvedDestination: AliasMatchResult? = null
+
+        fun clearSessionDestination() {
+            lastResolvedDestination = null
+        }
+
+        private val ANAPHORA_PHRASES = listOf(
+            "that place", "this place", "that destination", "this destination"
+        )
+
+        private val IMPERSONAL_IT_REGEX = Regex(
+            "\\b(?:is|was|will\\s+it\\s+be)\\s+it\\s+(?:safe|okay|ok|good|better|easy|possible|necessary|advisable|recommended)\\s+to\\b",
+            RegexOption.IGNORE_CASE
+        )
+
+        fun hasAnaphoraReference(question: String): Boolean {
+            val lower = question.lowercase(Locale.ROOT).trim()
+            if (lower.isEmpty()) return false
+
+            if (ANAPHORA_PHRASES.any { lower.contains(it) }) return true
+            if (Regex("\\bthere\\b").containsMatchIn(lower) &&
+                !Regex("\\b(?:is|are|was|were)\\s+there\\b").containsMatchIn(lower)
+            ) {
+                return true
+            }
+            if (Regex("\\bit\\b").containsMatchIn(lower) && !IMPERSONAL_IT_REGEX.containsMatchIn(lower)) {
+                return true
+            }
+            return false
+        }
+
+        fun hasExplicitDestination(question: String): Boolean {
+            val trimmed = question.trim()
+            if (trimmed.isEmpty()) return false
+            if (aliasMatcher?.resolveDestination(trimmed) != null) return true
+            val lower = trimmed.lowercase(Locale.ROOT)
+            return DESTINATION_PATTERNS.any { aliases ->
+                aliases.any { alias -> lower.contains(alias) }
+            }
+        }
+
+        fun resolveExplicitDestination(question: String): AliasMatchResult? {
+            val trimmed = question.trim()
+            if (trimmed.isEmpty()) return null
+            aliasMatcher?.resolveDestination(trimmed)?.let { return it }
+
+            // Fallback to built-in verified destination patterns
+            val lower = trimmed.lowercase(Locale.ROOT)
+            val canonNames = listOf(
+                Pair(1, "Marina Beach"),
+                Pair(2, "Arulmigu Kapaleeshwarar Temple"),
+                Pair(3, "Fort St. George"),
+                Pair(4, "Government Museum"),
+                Pair(5, "Besant Nagar Beach"),
+                Pair(6, "Valluvar Kottam")
+            )
+            for ((idx, patternList) in DESTINATION_PATTERNS.withIndex()) {
+                val matched = patternList.firstOrNull { lower.contains(it) }
+                if (matched != null) {
+                    val (destId, canon) = canonNames[idx]
+                    return AliasMatchResult(
+                        destinationId = destId,
+                        canonicalName = canon,
+                        matchedAlias = matched,
+                        language = "en",
+                        isExactMatch = (lower == matched)
+                    )
+                }
+            }
+            return null
+        }
+
+        fun resolveAnaphora(question: String): String {
+            val trimmed = question.trim()
+            if (trimmed.isEmpty()) return trimmed
+
+            // Explicit destination always takes priority
+            if (hasExplicitDestination(trimmed)) {
+                return trimmed
+            }
+
+            val current = lastResolvedDestination ?: return trimmed
+            val destName = current.canonicalName
+            val lower = trimmed.lowercase(Locale.ROOT)
+            var result = trimmed
+
+            // 1. Multi-word phrases
+            if (Regex("\\bthat\\s+place\\b", RegexOption.IGNORE_CASE).containsMatchIn(result)) {
+                result = result.replace(Regex("\\bthat\\s+place\\b", RegexOption.IGNORE_CASE), destName)
+            }
+            if (Regex("\\bthis\\s+place\\b", RegexOption.IGNORE_CASE).containsMatchIn(result)) {
+                result = result.replace(Regex("\\bthis\\s+place\\b", RegexOption.IGNORE_CASE), destName)
+            }
+            if (Regex("\\bthat\\s+destination\\b", RegexOption.IGNORE_CASE).containsMatchIn(result)) {
+                result = result.replace(Regex("\\bthat\\s+destination\\b", RegexOption.IGNORE_CASE), destName)
+            }
+            if (Regex("\\bthis\\s+destination\\b", RegexOption.IGNORE_CASE).containsMatchIn(result)) {
+                result = result.replace(Regex("\\bthis\\s+destination\\b", RegexOption.IGNORE_CASE), destName)
+            }
+
+            // 2. Pronoun "it" (standalone word, when not impersonal "is it <adj> to <verb>")
+            if (Regex("\\bit\\b", RegexOption.IGNORE_CASE).containsMatchIn(result) &&
+                !IMPERSONAL_IT_REGEX.containsMatchIn(lower)
+            ) {
+                result = result.replace(Regex("\\bit\\b", RegexOption.IGNORE_CASE), destName)
+            }
+
+            // 3. Adverb "there" (when not existential "is there / are there")
+            if (Regex("\\bthere\\b", RegexOption.IGNORE_CASE).containsMatchIn(result) &&
+                !Regex("\\b(?:is|are|was|were)\\s+there\\b", RegexOption.IGNORE_CASE).containsMatchIn(lower)
+            ) {
+                if (Regex("\\b(?:go|get|travel|head)\\s+there\\b", RegexOption.IGNORE_CASE).containsMatchIn(result)) {
+                    result = result.replace(Regex("\\b(go|get|travel|head)\\s+there\\b", RegexOption.IGNORE_CASE), "$1 to $destName")
+                } else if (Regex("\\breach\\s+there\\b", RegexOption.IGNORE_CASE).containsMatchIn(result)) {
+                    result = result.replace(Regex("\\breach\\s+there\\b", RegexOption.IGNORE_CASE), "reach $destName")
+                } else if (Regex("\\b(?:do|see|visit|eat|stay|enjoy)\\s+there\\b", RegexOption.IGNORE_CASE).containsMatchIn(result)) {
+                    result = result.replace(Regex("\\b(do|see|visit|eat|stay|enjoy)\\s+there\\b", RegexOption.IGNORE_CASE), "$1 at $destName")
+                } else if (Regex("\\b(?:at|in)\\s+there\\b", RegexOption.IGNORE_CASE).containsMatchIn(result)) {
+                    result = result.replace(Regex("\\b(?:at|in)\\s+there\\b", RegexOption.IGNORE_CASE), "at $destName")
+                } else {
+                    result = result.replace(Regex("\\bthere\\b", RegexOption.IGNORE_CASE), "at $destName")
+                }
+            }
+
+            return result
+        }
+
+        fun resolveDestination(question: String): AliasMatchResult? {
+            val trimmed = question.trim()
+            if (trimmed.isEmpty()) return null
+
+            // 1. Explicit destination takes priority
+            val explicitMatch = resolveExplicitDestination(trimmed)
+            if (explicitMatch != null) {
+                lastResolvedDestination = explicitMatch
+                return explicitMatch
+            }
+
+            // 2. Contextual anaphora resolution
+            if (hasAnaphoraReference(trimmed)) {
+                return lastResolvedDestination
+            }
+
+            return null
+        }
+
+        fun resolveCompoundDestinations(question: String): CompoundRoutingResult? {
+            val trimmed = question.trim()
+            if (trimmed.isEmpty()) return null
+            return aliasMatcher?.resolveCompoundDestinations(trimmed)
+        }
+
         fun isDestinationQuery(question: String): Boolean {
             val lower = question.lowercase(Locale.ROOT).trim()
             if (lower.isEmpty()) return false
@@ -261,9 +436,170 @@ class QueryProcessor(context: Context) {
             }
 
             // Priority 2: Fallback to existing destination patterns
-            return DESTINATION_PATTERNS.any { aliases ->
-                aliases.any { alias -> lower.contains(alias) }
+            if (DESTINATION_PATTERNS.any { aliases -> aliases.any { alias -> lower.contains(alias) } }) {
+                return true
             }
+
+            // Priority 3: Contextual destination memory
+            if (hasAnaphoraReference(question) && lastResolvedDestination != null) {
+                return true
+            }
+
+            return false
+        }
+
+        fun isValidRouteCode(candidate: String, hasTransitContext: Boolean = false): Boolean {
+            val clean = candidate.trim().trimEnd('?', '.', '!', ',', ';', ':')
+            if (clean.isEmpty()) return false
+            if (!clean.any { it.isDigit() }) return false
+            if (clean.lowercase(Locale.ROOT) in NON_ROUTE_WORDS) return false
+            if (!clean.matches(ROUTE_CODE_REGEX)) return false
+            // Pure numbers (e.g. 500, 100) require transit context ("bus" or "route") to avoid
+            // false-matching currency amounts, hours, emergency numbers, etc.
+            if (clean.all { it.isDigit() } && !hasTransitContext) {
+                return false
+            }
+            return true
+        }
+
+        fun findRouteCode(text: String): String? {
+            val lower = text.lowercase(Locale.ROOT)
+            val hasTransitContext = lower.contains("bus") || lower.contains("route") || lower.contains("transit")
+
+            val prefixMatch = EXPLICIT_ROUTE_PREFIX_REGEX.find(text)
+            if (prefixMatch != null) {
+                val cand = prefixMatch.groupValues[1].trim()
+                if (isValidRouteCode(cand, hasTransitContext = true)) {
+                    return cand
+                }
+            }
+
+            val standaloneMatch = STANDALONE_ROUTE_CODE_QUERY_REGEX.find(text)
+            if (standaloneMatch != null) {
+                val cand = standaloneMatch.groupValues[1].trim()
+                if (isValidRouteCode(cand, hasTransitContext = hasTransitContext)) {
+                    return cand
+                }
+            }
+
+            val tokens = text.split(Regex("[^0-9a-zA-Z\\-]+"))
+            for (token in tokens) {
+                if (isValidRouteCode(token, hasTransitContext = hasTransitContext)) {
+                    return token
+                }
+            }
+
+            return null
+        }
+
+        fun cleanPlaceName(raw: String): String? {
+            val cleaned = raw.trim()
+                .trim('?', '.', '!', ',', ' ')
+                .replace(Regex("^(?:the|a|an)\\s+", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("^(?:get|go|reach|travel)\\s+(?:to\\s+)?", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("\\b(?:by\\s+bus|by\\s+metro|by\\s+train|by\\s+transit|by\\s+subway)\\b", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("\\s+(?:suggest\\s+(?:the\\s+|a\\s+)?route|suggest\\s+route|from\\s+me|from\\s+here|please)\\b.*$", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("\\s+(?:bus number|bus no|route number|route no|bus timing|bus timings|route timing|route timings|bus details|route details)$", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("\\s+ku$", RegexOption.IGNORE_CASE), "")
+                .trim()
+            if (cleaned.isBlank() ||
+                cleaned.equals("there", ignoreCase = true) ||
+                cleaned.equals("here", ignoreCase = true) ||
+                cleaned.equals("get there", ignoreCase = true) ||
+                cleaned.equals("go there", ignoreCase = true)
+            ) {
+                return null
+            }
+            return cleaned
+        }
+
+        fun extractCandidateTarget(question: String): String? {
+            val trimmed = question.trim()
+            if (trimmed.isEmpty()) return null
+
+            // 1. Compound routing: "at X and want to go to Y" or "from X to Y"
+            val compoundMatch = Regex(
+                "\\b(?:from|at)\\s+([^?]+?)\\s+(?:and\\s+)?(?:i\\s+)?(?:want\\s+to\\s+)?(?:get|go|reach|travel)?\\s*to\\s+([^?.,!]+)",
+                RegexOption.IGNORE_CASE
+            ).find(trimmed)
+            if (compoundMatch != null) {
+                cleanPlaceName(compoundMatch.groupValues[2])?.let { return it }
+            }
+
+            // 2. "where is <target>"
+            val whereMatch = Regex("\\bwhere\\s+is\\s+([^?.,!]+)", RegexOption.IGNORE_CASE).find(trimmed)
+            if (whereMatch != null) {
+                cleanPlaceName(whereMatch.groupValues[1])?.let { return it }
+            }
+
+            // 3. "how far is <target> from me / away"
+            val howFarMatch = Regex(
+                "\\bhow\\s+far\\s+(?:is\\s+)?([^?.,!]+?)(?:\\s+from\\s+me|\\s+away|\\?|$)",
+                RegexOption.IGNORE_CASE
+            ).find(trimmed)
+            if (howFarMatch != null) {
+                cleanPlaceName(howFarMatch.groupValues[1])?.let { return it }
+            }
+
+            // 4. "how to get/go/reach to <target>" or "want to go/reach/get to <target>"
+            val toMatch = Regex(
+                "\\b(?:how\\s+(?:do\\s+i|can\\s+i|to)\\s+)?(?:want\\s+to\\s+)?(?:go|reach|get|travel)\\s+to\\s+([^?.,!]+)",
+                RegexOption.IGNORE_CASE
+            ).find(trimmed)
+            if (toMatch != null) {
+                cleanPlaceName(toMatch.groupValues[1])?.let { return it }
+            }
+
+            // 5. "directions/route/distance/way to <target>"
+            val dirMatch = Regex(
+                "\\b(?:directions|route|distance|way|navigate)\\s+to\\s+([^?.,!]+)",
+                RegexOption.IGNORE_CASE
+            ).find(trimmed)
+            if (dirMatch != null) {
+                cleanPlaceName(dirMatch.groupValues[1])?.let { return it }
+            }
+
+            // 6. "to go to <target>"
+            val toGoMatch = Regex(
+                "\\bto\\s+(?:go|reach|get|travel)\\s+to\\s+([^?.,!]+)",
+                RegexOption.IGNORE_CASE
+            ).find(trimmed)
+            if (toGoMatch != null) {
+                cleanPlaceName(toGoMatch.groupValues[1])?.let { return it }
+            }
+
+            // 7. Tanglish routing: "<target> ku epdi/eppadi poganum/poga/..."
+            val tanglishDirMatch = Regex(
+                "([^?.,!]+?)\\s+ku\\s+(?:e?pdi|eppadi)\\s+(?:poganum|poga|pogalam|porathu|reach\\s+pan+rathu|reach\\s+pan+drathu)",
+                RegexOption.IGNORE_CASE
+            ).find(trimmed)
+            if (tanglishDirMatch != null) {
+                cleanPlaceName(tanglishDirMatch.groupValues[1])?.let { return it }
+            }
+
+            return extractOriginDestination(trimmed).second
+        }
+
+        fun extractOriginDestination(text: String): Pair<String?, String?> {
+            var extractedOrigin: String? = null
+            var extractedDest: String? = null
+
+            val fromToMatch = Regex("\\bfrom\\s+([^?]+?)\\s+to\\s+(?:(?:get|go|reach|travel)\\s+to\\s+)?([^?]+)", RegexOption.IGNORE_CASE).find(text)
+            if (fromToMatch != null) {
+                extractedOrigin = cleanPlaceName(fromToMatch.groupValues[1])
+                extractedDest = cleanPlaceName(fromToMatch.groupValues[2])
+            } else {
+                val fromMatch = Regex("\\bfrom\\s+([^?]+)", RegexOption.IGNORE_CASE).find(text)
+                if (fromMatch != null) {
+                    extractedOrigin = cleanPlaceName(fromMatch.groupValues[1])
+                }
+                val toMatch = Regex("\\b(?:to\\s+(?:get|go|reach|travel)\\s+to|to)\\s+([^?]+)", RegexOption.IGNORE_CASE).find(text)
+                if (toMatch != null) {
+                    extractedDest = cleanPlaceName(toMatch.groupValues[1])
+                }
+            }
+
+            return Pair(extractedOrigin, extractedDest)
         }
 
         fun detectTransportIntent(question: String): TransportIntent {
@@ -331,6 +667,8 @@ class QueryProcessor(context: Context) {
                 lower.contains("when does") || lower.contains("departure") ||
                 lower.contains("what time")
 
+            val (extractedOrigin, extractedDest) = extractOriginDestination(trimmed)
+
             if (isTiming) {
                 // If asking about metro timing
                 val metroTimingMatch = METRO_LINE_REGEX.find(trimmed)
@@ -343,36 +681,7 @@ class QueryProcessor(context: Context) {
                     )
                 }
 
-                // Extract origin and destination if present ("from X to Y" or "from X")
-                var extractedOrigin: String? = null
-                var extractedDest: String? = null
-                val fromToMatch = Regex("\\bfrom\\s+([^?]+?)\\s+to\\s+([^?]+)", RegexOption.IGNORE_CASE).find(trimmed)
-                if (fromToMatch != null) {
-                    extractedOrigin = fromToMatch.groupValues[1].trim().trimEnd('?', '.', '!')
-                    extractedDest = fromToMatch.groupValues[2].trim().trimEnd('?', '.', '!')
-                } else {
-                    val fromMatch = Regex("\\bfrom\\s+([^?]+)", RegexOption.IGNORE_CASE).find(trimmed)
-                    if (fromMatch != null) {
-                        extractedOrigin = fromMatch.groupValues[1].trim().trimEnd('?', '.', '!')
-                    }
-                    val toMatch = Regex("\\bto\\s+([^?]+)", RegexOption.IGNORE_CASE).find(trimmed)
-                    if (toMatch != null) {
-                        extractedDest = toMatch.groupValues[1].trim().trimEnd('?', '.', '!')
-                    }
-                }
-
-                // Clean origin/dest if they contain extra route words
-                extractedOrigin = extractedOrigin?.replace(Regex("\\b(?:bus|route)\\b", RegexOption.IGNORE_CASE), "")?.trim()
-                extractedDest = extractedDest?.replace(Regex("\\b(?:bus|route)\\b", RegexOption.IGNORE_CASE), "")?.trim()
-
-                // Find route code containing at least one digit (e.g. "5C", "66", "21G")
-                val routeCandidate = Regex("\\b([0-9]{1,4}[A-Za-z]{0,3}|[A-Za-z]{1,3}[0-9]{1,4}[A-Za-z]?)\\b")
-                    .findAll(trimmed)
-                    .map { it.groupValues[1].trim() }
-                    .firstOrNull { cand ->
-                        cand.any { it.isDigit() }
-                    }
-
+                val routeCandidate = findRouteCode(trimmed)
                 if (routeCandidate != null) {
                     return TransportIntent(
                         subIntent = TransportSubIntent.TRANSPORT_ROUTE_TIMING,
@@ -381,23 +690,6 @@ class QueryProcessor(context: Context) {
                         origin = extractedOrigin,
                         destination = extractedDest
                     )
-                }
-
-                // Explicit route prefix (e.g. "route 66", "bus 5C")
-                val explicitRouteMatch = EXPLICIT_ROUTE_PREFIX_REGEX.find(trimmed)
-                if (explicitRouteMatch != null) {
-                    val target = explicitRouteMatch.groupValues[1].trim()
-                    if (target.isNotEmpty() && target.any { it.isDigit() } &&
-                        !target.equals("beach", ignoreCase = true) && !target.equals("temple", ignoreCase = true)
-                    ) {
-                        return TransportIntent(
-                            subIntent = TransportSubIntent.TRANSPORT_ROUTE_TIMING,
-                            target = target,
-                            mode = "bus",
-                            origin = extractedOrigin,
-                            destination = extractedDest
-                        )
-                    }
                 }
             }
 
@@ -409,22 +701,33 @@ class QueryProcessor(context: Context) {
                 return TransportIntent(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, target = line, mode = "subway")
             }
 
-            // Explicit "route <id>" or "bus <id>" (e.g. "What is route 21G?", "Tell me about route 5C")
-            val explicitRouteMatch = EXPLICIT_ROUTE_PREFIX_REGEX.find(trimmed)
-            if (explicitRouteMatch != null) {
-                val target = explicitRouteMatch.groupValues[1].trim()
-                if (target.isNotEmpty() && !target.equals("beach", ignoreCase = true) && !target.equals("temple", ignoreCase = true)) {
-                    return TransportIntent(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, target = target)
-                }
-            }
+            // Explicit or standalone route code (e.g. "21G", "bus 102", "route AC-21G", "What is 5C?")
+            val explicitRoute = findRouteCode(trimmed)
 
-            // Standalone route code with query (e.g. "What is 5C?", "Tell me about 21G", "5C")
-            val standaloneMatch = STANDALONE_ROUTE_CODE_QUERY_REGEX.find(trimmed)
-            if (standaloneMatch != null) {
-                val target = standaloneMatch.groupValues[1].trim()
-                if (target.isNotEmpty()) {
-                    return TransportIntent(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, target = target)
+            // Natural transit route query patterns
+            val isTransitRouteQuery =
+                explicitRoute != null ||
+                lower.contains("which bus") || lower.contains("what bus") ||
+                lower.contains("which route") || lower.contains("what route") ||
+                lower.contains("by bus") || lower.contains("by metro") ||
+                lower.contains("by subway") || lower.contains("by train") ||
+                ((lower.contains("bus") || lower.contains("metro") || lower.contains("subway") || lower.contains("train")) &&
+                 (lower.contains("take") || lower.contains("use") || lower.contains("catch") || lower.contains("get to") || lower.contains("go to") || lower.contains("travel to")))
+
+            if (isTransitRouteQuery) {
+                val mode = when {
+                    lower.contains("metro") || lower.contains("subway") -> "subway"
+                    lower.contains("train") || lower.contains("rail") -> "rail"
+                    lower.contains("bus") -> "bus"
+                    else -> null
                 }
+                return TransportIntent(
+                    subIntent = TransportSubIntent.TRANSPORT_ROUTE_SEARCH,
+                    target = explicitRoute,
+                    mode = mode,
+                    origin = extractedOrigin,
+                    destination = extractedDest
+                )
             }
 
             return TransportIntent(TransportSubIntent.NONE)
@@ -481,23 +784,66 @@ class QueryProcessor(context: Context) {
         )
 
         // ---- Nearby attractions (non-transport) --------------------
-        private val NEARBY_ATTRACTION_EN = listOf(
-            "attractions near", "places near", "what is near",
-            "what's near", "tourist places near", "nearby attractions",
-            "near me", "around here", "close to me"
+        private val NEARBY_PROXIMITY_REGEX = Regex(
+            "\\b(?:near\\s+me|near\\s+my\\s+location|near\\s+here|nearby|near\\s+by|around\\s+me|around\\s+here|around\\s+us|close\\s+to\\s+me|close\\s+by|close\\s+to\\s+here|in\\s+this\\s+area|in\\s+my\\s+area|in\\s+the\\s+area|what(?:'s|\\s+is|s)?\\s+near(?:by)?)\\b",
+            RegexOption.IGNORE_CASE
         )
-        private val NEARBY_HI = listOf("पास में", "नज़दीक", "नजदीक", "आसपास")
-        private val NEARBY_TA = listOf("அருகில்", "அருகே", "பக்கத்தில்")
+        private val NEARBY_HI = listOf("पास में", "नज़दीक", "नजदीक", "आसपास", "मेरे पास", "यहाँ पास में", "इधर पास में")
+        private val NEARBY_TA = listOf(
+            "அருகில்", "அருகே", "பக்கத்தில்", "சுற்றிலும்",
+            "என்னைச் சுற்றி", "என்னை சுற்றி", "என்னைச் சுற்றிலும்", "என்னை சுற்றிலும்"
+        )
+        private val NEARBY_TA_REGEX = Regex(
+            "(?:என்னை[\\s\\u200B-\\u200D]*(?:ச்)?[\\s\\u200B-\\u200D]*சுற்றி(?:லும்)?|அருகில்|அருகே|பக்கத்தில்|சுற்றிலும்)"
+        )
+        private val NEARBY_TANGLISH = listOf(
+            "pakkathula", "pakathula", "pakkathile", "pakathile",
+            "pakkathula enna", "pakathula enna",
+            "pakkathula enna places", "pakathula enna places",
+            "enakku pakkathula", "en pakkathula",
+            "enakku pakathula", "en pakathula",
+            "enakku arugula", "en arugula",
+            "arugula enna", "arugil enna",
+            "inga pakkathula", "inga pakathula",
+            "inga arugula", "inga arugil",
+            "inga enna places",
+            "enna places irukku", "enna places irukku inga"
+        )
+        private val NEARBY_TANGLISH_REGEX = Regex(
+            "\\b(?:(?:enakku|en|inga)\\s+)?(?:pakkathula|pakathula|pakkathile|pakathile)\\b|" +
+            "\\b(?:(?:enakku|en|inga)\\s+)?(?:arugula|arugil)(?:\\s+enna)?\\b|" +
+            "\\b(?:arugula|arugil)\\s+enna\\b|" +
+            "\\b(?:inga\\s+)?enna\\s+places?\\s+(?:irukku|irukkindrathu)(?:\\s+inga)?\\b|" +
+            "\\binga\\s+enna\\s+places?\\b|" +
+            "\\b(?:pakkathula|pakathula|pakkathile|pakathile)\\s+enna(?:\\s+places?)?\\b",
+            RegexOption.IGNORE_CASE
+        )
 
         // ---- Distance / directions ---------------------------------
         private val DIRECTIONS_EN = listOf(
             "how far", "how do i get", "how to get", "how to reach",
-            "directions to", "distance to", "distance from",
-            "route to", "way to", "navigate to", "navigate",
-            "which way", "how can i reach"
+            "how do i go", "how to go", "how can i go", "how can i reach",
+            "how do i travel", "how to travel", "how can i travel",
+            "directions to", "directions from", "directions between", "directions",
+            "distance to", "distance from", "distance between",
+            "route to", "route from", "way to", "way from", "navigate to", "navigate",
+            "which way", "go from", "travel from", "walk from",
+            "want to go to", "want to reach", "want to get to", "where is", "to go to"
         )
         private val DIRECTIONS_HI = listOf("कैसे जाएं", "कितनी दूर", "रास्ता")
         private val DIRECTIONS_TA = listOf("எப்படி போவது", "எவ்வளவு தூரம்", "வழி")
+        private val DIRECTIONS_TANGLISH = listOf(
+            "epdi poganum", "eppadi poganum",
+            "epdi poga", "eppadi poga",
+            "epdi pogalam", "eppadi pogalam",
+            "epdi reach panrathu", "eppadi reach panrathu",
+            "epdi reach pandrathu", "eppadi reach pandrathu",
+            "epdi porathu", "eppadi porathu"
+        )
+        private val DIRECTIONS_TANGLISH_REGEX = Regex(
+            "\\b(?:e?pdi|eppadi)\\s+(?:poganum|poga|pogalam|porathu|povanum|reach\\s+pan+rathu|reach\\s+pan+drathu)\\b",
+            RegexOption.IGNORE_CASE
+        )
 
         // ---- Lost / disoriented ------------------------------------
         private val LOST_EN = listOf(
@@ -592,7 +938,22 @@ class QueryProcessor(context: Context) {
             val trimmed = question.trim()
             if (trimmed.isEmpty()) return TravelIntentResult(TravelIntent.UNKNOWN)
 
-            val lower = trimmed.lowercase(Locale.ROOT)
+            val effectiveQuestion = if (hasAnaphoraReference(trimmed) && lastResolvedDestination != null) {
+                resolveAnaphora(trimmed)
+            } else {
+                trimmed
+            }
+
+            val lower = effectiveQuestion.lowercase(Locale.ROOT)
+            val normalizedLower = Normalizer.normalize(lower, Normalizer.Form.NFC)
+
+            val hasNearbySignal =
+                NEARBY_PROXIMITY_REGEX.containsMatchIn(lower) ||
+                NEARBY_HI.any { lower.contains(it) } ||
+                NEARBY_TA_REGEX.containsMatchIn(normalizedLower) ||
+                NEARBY_TA.any { lower.contains(it) || normalizedLower.contains(it) } ||
+                NEARBY_TANGLISH.any { lower.contains(it) } ||
+                NEARBY_TANGLISH_REGEX.containsMatchIn(lower)
 
             // ----------------------------------------------------------
             // 1. EMERGENCY — highest priority, preempts everything
@@ -600,15 +961,37 @@ class QueryProcessor(context: Context) {
             val isEmergency =
                 EMERGENCY_EN.any { lower.contains(it) } ||
                 EMERGENCY_HI.any { lower.contains(it) } ||
-                EMERGENCY_TA.any { lower.contains(it) }
+                EMERGENCY_TA.any { lower.contains(it) } ||
+                Regex("\\bdanger\\b").containsMatchIn(lower)
             if (isEmergency) {
                 return TravelIntentResult(TravelIntent.EMERGENCY)
             }
 
             // ----------------------------------------------------------
-            // 2. TRANSPORT intents via existing detectTransportIntent()
+            // 2. LOST_DISORIENTED — distress / lost signal preempts destination and transport
             // ----------------------------------------------------------
-            val transportIntent = detectTransportIntent(trimmed)
+            val isLost =
+                LOST_EN.any { lower.contains(it) } ||
+                LOST_HI.any { lower.contains(it) } ||
+                LOST_TA.any { lower.contains(it) } ||
+                (Regex("\\blost\\b").containsMatchIn(lower) &&
+                 !lower.contains("wallet") &&
+                 !lower.contains("passport") &&
+                 !lower.contains("phone") &&
+                 !lower.contains("bag") &&
+                 !lower.contains("card") &&
+                 !lower.contains("ticket"))
+            if (isLost) {
+                return TravelIntentResult(
+                    intent = TravelIntent.LOST_DISORIENTED,
+                    requiresLocation = true
+                )
+            }
+
+            // ----------------------------------------------------------
+            // 3. TRANSPORT intents via existing detectTransportIntent()
+            // ----------------------------------------------------------
+            val transportIntent = detectTransportIntent(effectiveQuestion)
             when (transportIntent.subIntent) {
                 TransportSubIntent.TRANSPORT_NEARBY ->
                     return TravelIntentResult(
@@ -637,7 +1020,7 @@ class QueryProcessor(context: Context) {
             // 3. TRAVEL_TIP (check before safety to handle "is food safe to eat")
             //    Specific advisory / what-to-do questions.
             // ----------------------------------------------------------
-            if (TRAVEL_TIP_EN.any { lower.contains(it) }) {
+            if (TRAVEL_TIP_EN.any { lower.contains(it) } && !hasNearbySignal) {
                 return TravelIntentResult(
                     intent = TravelIntent.TRAVEL_TIP,
                     requiresGemma = true
@@ -646,13 +1029,18 @@ class QueryProcessor(context: Context) {
 
             // ----------------------------------------------------------
             // 4. DISTANCE_DIRECTIONS (check before destination lookup)
-            //    "how far", "how to get", "how to reach", "directions to"
+            //    "how far", "how do i get", "how to get", "how to reach", "directions to"
             //    These modify a destination query but are directional, not descriptive.
             // ----------------------------------------------------------
             val hasDirectionSignal =
                 DIRECTIONS_EN.any { lower.contains(it) } ||
                 DIRECTIONS_HI.any { lower.contains(it) } ||
-                DIRECTIONS_TA.any { lower.contains(it) }
+                DIRECTIONS_TA.any { lower.contains(it) } ||
+                DIRECTIONS_TANGLISH.any { lower.contains(it) } ||
+                DIRECTIONS_TANGLISH_REGEX.containsMatchIn(lower) ||
+                (Regex("\\bfrom\\s+.+\\s+to\\b", RegexOption.IGNORE_CASE).containsMatchIn(lower) &&
+                 isDestinationQuery(effectiveQuestion)) ||
+                Regex("\\b(?:from|at)\\s+.+\\s+(?:and\\s+)?(?:i\\s+)?(?:want\\s+to\\s+)?(?:go|reach|get|travel)\\s+to\\b", RegexOption.IGNORE_CASE).containsMatchIn(lower)
             if (hasDirectionSignal) {
                 return TravelIntentResult(
                     intent = TravelIntent.DISTANCE_DIRECTIONS,
@@ -662,7 +1050,7 @@ class QueryProcessor(context: Context) {
             }
 
             // ----------------------------------------------------------
-            // 4. SAFETY (check before destination lookup)
+            // 5. SAFETY (check before destination lookup)
             //    "is it safe", "is marina safe", "dangerous"
             // ----------------------------------------------------------
             val isSafety =
@@ -677,6 +1065,19 @@ class QueryProcessor(context: Context) {
             }
 
             // ----------------------------------------------------------
+            // 6. NEARBY_ATTRACTIONS (non-transport — no transport noun)
+            //    requiresLocation=true (classify only, no GPS activation)
+            // ----------------------------------------------------------
+            val hasTransportNoun = TRANSPORT_MODES.any { lower.contains(it) }
+            if (hasNearbySignal && !hasTransportNoun) {
+                return TravelIntentResult(
+                    intent = TravelIntent.NEARBY_ATTRACTIONS,
+                    requiresLocation = true,
+                    requiresDestinationData = true
+                )
+            }
+
+            // ----------------------------------------------------------
             // 5. DESTINATION_TIMING — destination + timing signal
             // ----------------------------------------------------------
             val hasTimingSignal =
@@ -684,7 +1085,7 @@ class QueryProcessor(context: Context) {
                 TIMING_HI.any { lower.contains(it) } ||
                 TIMING_TA.any { lower.contains(it) }
 
-            if (hasTimingSignal && isDestinationQuery(trimmed)) {
+            if (hasTimingSignal && isDestinationQuery(effectiveQuestion)) {
                 return TravelIntentResult(
                     intent = TravelIntent.DESTINATION_TIMING,
                     requiresDestinationData = true,
@@ -724,7 +1125,7 @@ class QueryProcessor(context: Context) {
             // ----------------------------------------------------------
             // 8. DESTINATION_DETAILS — specific known destination
             // ----------------------------------------------------------
-            if (isDestinationQuery(trimmed)) {
+            if (isDestinationQuery(effectiveQuestion)) {
                 return TravelIntentResult(
                     intent = TravelIntent.DESTINATION_DETAILS,
                     requiresDestinationData = true,
@@ -740,44 +1141,6 @@ class QueryProcessor(context: Context) {
                     intent = TravelIntent.DESTINATION_DISCOVERY,
                     requiresDestinationData = true,
                     requiresGemma = true
-                )
-            }
-
-            // ----------------------------------------------------------
-            // 10. NEARBY_ATTRACTIONS (non-transport — no transport noun)
-            //     requiresLocation=true (classify only, no GPS activation)
-            // ----------------------------------------------------------
-            val hasNearbyAttractionSignal =
-                NEARBY_ATTRACTION_EN.any { lower.contains(it) } ||
-                NEARBY_HI.any { lower.contains(it) } ||
-                NEARBY_TA.any { lower.contains(it) }
-
-            val hasTransportNoun = TRANSPORT_MODES.any { lower.contains(it) }
-            val hasGenericNearby = lower.contains("near me") ||
-                lower.contains("nearby") ||
-                lower.contains("around here") ||
-                NEARBY_HI.any { lower.contains(it) } ||
-                NEARBY_TA.any { lower.contains(it) }
-
-            if ((hasNearbyAttractionSignal || hasGenericNearby) && !hasTransportNoun) {
-                return TravelIntentResult(
-                    intent = TravelIntent.NEARBY_ATTRACTIONS,
-                    requiresLocation = true,
-                    requiresDestinationData = true
-                )
-            }
-
-            // ----------------------------------------------------------
-            // 11. LOST_DISORIENTED — requiresLocation=true
-            // ----------------------------------------------------------
-            val isLost =
-                LOST_EN.any { lower.contains(it) } ||
-                LOST_HI.any { lower.contains(it) } ||
-                LOST_TA.any { lower.contains(it) }
-            if (isLost) {
-                return TravelIntentResult(
-                    intent = TravelIntent.LOST_DISORIENTED,
-                    requiresLocation = true
                 )
             }
 
@@ -897,15 +1260,23 @@ class QueryProcessor(context: Context) {
                 }
 
                 TransportSubIntent.TRANSPORT_ROUTE_SEARCH -> {
-                    val query = intent.target ?: ""
-                    if (query.isBlank()) {
+                    val query = intent.target ?: intent.origin ?: intent.destination ?: ""
+                    if (query.isBlank() && intent.mode.isNullOrBlank()) {
                         return "Based on the available Chennai transport data, please specify a route number or name to search (e.g. 5C, 21G, or Blue Line)."
                     }
-                    when (val res = repository.searchRoutes(query = query, mode = intent.mode)) {
+                    val searchQuery = if (query.isNotBlank()) query else null
+                    when (val res = repository.searchRoutes(query = searchQuery, mode = intent.mode)) {
                         is TransportResult.Success -> {
                             val routes = res.data
                             if (routes.isEmpty()) {
-                                "Based on the available Chennai transport data, no routes matching '$query' were found."
+                                val targetName = when {
+                                    !intent.target.isNullOrBlank() -> "'$query'"
+                                    !intent.origin.isNullOrBlank() && !intent.destination.isNullOrBlank() -> "'${intent.origin}' to '${intent.destination}'"
+                                    !intent.origin.isNullOrBlank() -> "'${intent.origin}'"
+                                    !intent.destination.isNullOrBlank() -> "'${intent.destination}'"
+                                    else -> "'$query'"
+                                }
+                                "Based on the available Chennai transport data, no routes matching $targetName were found."
                             } else {
                                 val limit = routes.take(5)
                                 val routesList = limit.joinToString("\n") { r ->
@@ -923,11 +1294,27 @@ class QueryProcessor(context: Context) {
                                 } else {
                                     "\n(Static route listing from Chennai public transport data. Note: Live tracking and real-time ETAs are not included.)"
                                 }
-                                "Based on the available Chennai transport data, matching routes for '$query':\n$routesList$moreNote"
+                                val heading = when {
+                                    !intent.target.isNullOrBlank() -> "matching routes for '$query':"
+                                    !intent.origin.isNullOrBlank() && !intent.destination.isNullOrBlank() ->
+                                        "matching routes near ${intent.origin} / ${intent.destination} (searching '$query'):"
+                                    !intent.origin.isNullOrBlank() -> "matching routes serving '${intent.origin}':"
+                                    !intent.destination.isNullOrBlank() -> "matching routes serving '${intent.destination}':"
+                                    intent.mode != null -> "matching ${intent.mode} routes:"
+                                    else -> "matching routes for '$query':"
+                                }
+                                "Based on the available Chennai transport data, $heading\n$routesList$moreNote"
                             }
                         }
                         is TransportResult.Empty -> {
-                            "Based on the available Chennai transport data, no routes matching '$query' were found."
+                            val targetName = when {
+                                !intent.target.isNullOrBlank() -> "'$query'"
+                                !intent.origin.isNullOrBlank() && !intent.destination.isNullOrBlank() -> "'${intent.origin}' to '${intent.destination}'"
+                                !intent.origin.isNullOrBlank() -> "'${intent.origin}'"
+                                !intent.destination.isNullOrBlank() -> "'${intent.destination}'"
+                                else -> "'$query'"
+                            }
+                            "Based on the available Chennai transport data, no routes matching $targetName were found."
                         }
                         is TransportResult.Notice -> {
                             "Based on the available Chennai transport data: ${res.message}"

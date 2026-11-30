@@ -535,4 +535,379 @@ class TravelIntentClassifierTest {
     fun testDestinationQueryRegressionNegative() {
         assertFalse(QueryProcessor.isDestinationQuery("What buses stop at Broadway?"))
     }
+
+    // =========================================================================
+    // 21. Distress / Lost Precedence over Destination (Regression Tests)
+    // =========================================================================
+
+    @Test
+    fun testLostNearMarinaBeachPreemptsDestination() {
+        val result = classify("I'm lost near Marina Beach. What should I do?")
+        assertEquals(TravelIntent.LOST_DISORIENTED, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testLostNearValluvarKottamPreemptsDestination() {
+        val result = classify("I'm lost near Valluvar Kottam.")
+        assertEquals(TravelIntent.LOST_DISORIENTED, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testDestinationDetailsMarinaBeachPreserved() {
+        val result = classify("I am at Marina Beach. Tell me about it.")
+        assertEquals(TravelIntent.DESTINATION_DETAILS, result.intent)
+    }
+
+    @Test
+    fun testDestinationDetailsTellMeAboutMarinaBeachPreserved() {
+        val result = classify("Tell me about Marina Beach.")
+        assertEquals(TravelIntent.DESTINATION_DETAILS, result.intent)
+    }
+
+    @Test
+    fun testDistanceDirectionsMarinaBeachPreserved() {
+        val result = classify("How far is Marina Beach from me?")
+        assertEquals(TravelIntent.DISTANCE_DIRECTIONS, result.intent)
+    }
+
+    @Test
+    fun testEmergencyHelpNearMarinaBeachPreemptsDestination() {
+        val result = classify("I need help near Marina Beach.")
+        assertEquals(TravelIntent.EMERGENCY, result.intent)
+    }
+
+    // =========================================================================
+    // 22. Priority 3: Natural-language "near me / nearby / around me" tests
+    // =========================================================================
+
+    @Test
+    fun testPriority3_WhatAreSomePlacesICanVisitAroundMe() {
+        val result = classify("What are some places I can visit around me?")
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority3_WhatCanIVisitNearby() {
+        val result = classify("What can I visit nearby?")
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority3_WhatPlacesAreNearMe() {
+        val result = classify("What places are near me?")
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority3_WhatCanIExploreAroundHere() {
+        val result = classify("What can I explore around here?")
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority3_FindAttractionsNearMe() {
+        val result = classify("Find attractions near me.")
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority3_WhatIsAroundMe() {
+        val result = classify("What is around me?")
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority3_TellMeAboutMarinaBeach_RemainsDestinationDetails() {
+        val result = classify("Tell me about Marina Beach.")
+        assertEquals(TravelIntent.DESTINATION_DETAILS, result.intent)
+    }
+
+    @Test
+    fun testPriority3_HowFarIsMarinaBeachFromMe_RemainsDistanceDirections() {
+        val result = classify("How far is Marina Beach from me?")
+        assertEquals(TravelIntent.DISTANCE_DIRECTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority3_LostNearMarinaBeach_RemainsLostDisoriented() {
+        val result = classify("I'm lost near Marina Beach. What should I do?")
+        assertEquals(TravelIntent.LOST_DISORIENTED, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority3_NearValluvarKottamToMarinaBeach_RemainsDistanceDirections() {
+        val result = classify("I'm near Valluvar Kottam. How do I get to Marina Beach?")
+        assertEquals(TravelIntent.DISTANCE_DIRECTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    // =========================================================================
+    // Priority 4: Transport question parsing (natural phrasing & route codes)
+    // =========================================================================
+
+    @Test
+    fun testPriority4_WhichBusShouldITakeFromTriplicaneToMarinaBeach() {
+        val result = classify("Which bus should I take from Triplicane to Marina Beach?")
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, result.intent)
+        assertTrue(result.requiresTransportData)
+        val transport = result.transportIntent
+        org.junit.Assert.assertNotNull(transport)
+        org.junit.Assert.assertNull("English word 'should' must NOT be captured as route target", transport?.target)
+        assertEquals("Triplicane", transport?.origin)
+        assertEquals("Marina Beach", transport?.destination)
+        assertEquals("bus", transport?.mode)
+    }
+
+    @Test
+    fun testPriority4_WhichBusGoesFromTriplicaneToMarinaBeach() {
+        val result = classify("Which bus goes from Triplicane to Marina Beach?")
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, result.intent)
+        val transport = result.transportIntent
+        org.junit.Assert.assertNotNull(transport)
+        org.junit.Assert.assertNull(transport?.target)
+        assertEquals("Triplicane", transport?.origin)
+        assertEquals("Marina Beach", transport?.destination)
+    }
+
+    @Test
+    fun testPriority4_HowCanIGetToMarinaBeachByBus() {
+        val result = classify("How can I get to Marina Beach by bus?")
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, result.intent)
+        val transport = result.transportIntent
+        org.junit.Assert.assertNotNull(transport)
+        org.junit.Assert.assertNull(transport?.target)
+        assertEquals("Marina Beach", transport?.destination)
+        assertEquals("bus", transport?.mode)
+    }
+
+    @Test
+    fun testPriority4_CanITakeTheMetroToMarinaBeach() {
+        val result = classify("Can I take the metro to Marina Beach?")
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, result.intent)
+        val transport = result.transportIntent
+        org.junit.Assert.assertNotNull(transport)
+        org.junit.Assert.assertNull(transport?.target)
+        assertEquals("Marina Beach", transport?.destination)
+        assertEquals("subway", transport?.mode)
+    }
+
+    @Test
+    fun testPriority4_CanIUseTheMetroToGetThere() {
+        val result = classify("Can I use the metro to get there?")
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, result.intent)
+        val transport = result.transportIntent
+        org.junit.Assert.assertNotNull(transport)
+        org.junit.Assert.assertNull(transport?.target)
+        assertEquals("subway", transport?.mode)
+    }
+
+    @Test
+    fun testPriority4_WhichBusIs21G() {
+        val result = classify("Which bus is 21G?")
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, result.intent)
+        val transport = result.transportIntent
+        org.junit.Assert.assertNotNull(transport)
+        assertEquals("21G", transport?.target)
+    }
+
+    @Test
+    fun testPriority4_TellMeAboutBus102() {
+        val result = classify("Tell me about bus 102.")
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, result.intent)
+        val transport = result.transportIntent
+        org.junit.Assert.assertNotNull(transport)
+        assertEquals("102", transport?.target)
+    }
+
+    @Test
+    fun testPriority4_WhichBusIsAC21G() {
+        val result = classify("Which bus is AC-21G?")
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, result.intent)
+        val transport = result.transportIntent
+        org.junit.Assert.assertNotNull(transport)
+        assertEquals("AC-21G", transport?.target)
+    }
+
+    @Test
+    fun testPriority4_WhatIs5C() {
+        val result = classify("What is 5C?")
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, result.intent)
+        val transport = result.transportIntent
+        org.junit.Assert.assertNotNull(transport)
+        assertEquals("5C", transport?.target)
+    }
+
+    @Test
+    fun testPriority4_VerifyPriority1EmergencyPrecedence() {
+        val result = classify("I'm lost near Marina Beach. What should I do?")
+        assertEquals(TravelIntent.LOST_DISORIENTED, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority4_VerifyPriority2CompoundPrecedence() {
+        val result = classify("I'm near Valluvar Kottam. How do I get to Marina Beach?")
+        assertEquals(TravelIntent.DISTANCE_DIRECTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority4_VerifyPriority3NearbyPrecedence() {
+        val result = classify("What are some places I can visit around me?")
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    // =========================================================================
+    // 23. Priority 3A: Tamil nearby/around-me phrase recognition
+    // =========================================================================
+
+    @Test
+    fun testPriority3A_EnnaiSutri_EnnaIdangalUllana() {
+        val result = classify("என்னை சுற்றி என்ன இடங்கள் உள்ளன?")
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+        assertTrue(result.requiresDestinationData)
+    }
+
+    @Test
+    fun testPriority3A_EnnaichSutri_EnnaIdangalUllana() {
+        val result = classify("என்னைச் சுற்றி என்ன இடங்கள் உள்ளன?")
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+        assertTrue(result.requiresDestinationData)
+    }
+
+    @Test
+    fun testPriority3A_EnnaiSutrilum_EnnaIdangalUllana() {
+        val result = classify("என்னை சுற்றிலும் என்ன இடங்கள் உள்ளன?")
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority3A_EnnaichSutrilum_EnnaIdangalUllana() {
+        val result = classify("என்னைச் சுற்றிலும் என்ன இடங்கள் உள்ளன?")
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority3A_Arugil_EnnaIdangalUllana() {
+        val result = classify("அருகில் என்ன இடங்கள் உள்ளன?")
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority3A_EnArugil_EnnaIdangalUllana() {
+        val result = classify("என் அருகில் என்ன இடங்கள் உள்ளன?")
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority3A_EnnaiSutri_EnnaPaarkkalaam() {
+        val result = classify("என்னை சுற்றி என்ன பார்க்கலாம்?")
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority3A_EnnaichSutri_EnnaPaarkkalaam() {
+        val result = classify("என்னைச் சுற்றி என்ன பார்க்கலாம்?")
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority3A_PreserveExistingTamilNearbyVariants() {
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, classify("அருகில் என்ன பார்க்கலாம்?").intent)
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, classify("அருகே என்ன இருக்கிறது?").intent)
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, classify("பக்கத்தில் என்ன இருக்கிறது?").intent)
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, classify("சுற்றிலும் என்ன பார்க்கலாம்?").intent)
+        assertEquals(TravelIntent.NEARBY_ATTRACTIONS, classify("என்னைச் சுற்றி என்ன இருக்கிறது?").intent)
+    }
+
+    @Test
+    fun testPriority3A_PreservePrecedenceLostNearMarinaBeach() {
+        val result = classify("I'm lost near Marina Beach. What should I do?")
+        assertEquals(TravelIntent.LOST_DISORIENTED, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority3A_PreservePrecedenceHowFarIsMarinaBeachFromMe() {
+        val result = classify("How far is Marina Beach from me?")
+        assertEquals(TravelIntent.DISTANCE_DIRECTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority3A_PreservePrecedenceCompoundOriginToDestination() {
+        val result = classify("I'm near Valluvar Kottam. How do I get to Marina Beach?")
+        assertEquals(TravelIntent.DISTANCE_DIRECTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testPriority3A_PreservePrecedenceTellMeAboutMarinaBeach() {
+        val result = classify("Tell me about Marina Beach.")
+        assertEquals(TravelIntent.DESTINATION_DETAILS, result.intent)
+    }
+
+    @Test
+    fun testPriority3A_PreservePrecedenceTransportTriplicaneToMarinaBeach() {
+        val result = classify("Which bus should I take from Triplicane to Marina Beach?")
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, result.intent)
+    }
+
+    // =========================================================================
+    // Natural Routing Intent Classification Tests (Queries A - E)
+    // =========================================================================
+
+    @Test
+    fun testQueryA_WantToGoToVRMall() {
+        val result = classify("I want to go to VR Mall")
+        assertEquals(TravelIntent.DISTANCE_DIRECTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testQueryB_WantToReachVRMall() {
+        val result = classify("I want to reach VR Mall")
+        assertEquals(TravelIntent.DISTANCE_DIRECTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testQueryC_WantToGetToVRMall() {
+        val result = classify("I want to get to VR Mall")
+        assertEquals(TravelIntent.DISTANCE_DIRECTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testQueryD_WhereIsVRMall() {
+        val result = classify("Where is VR Mall?")
+        assertEquals(TravelIntent.DISTANCE_DIRECTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
+
+    @Test
+    fun testQueryE_SaveethaCollegeToVRMall() {
+        val result = classify("I am at Saveetha College and I want to go to VR Mall")
+        assertEquals(TravelIntent.DISTANCE_DIRECTIONS, result.intent)
+        assertTrue(result.requiresLocation)
+    }
 }
