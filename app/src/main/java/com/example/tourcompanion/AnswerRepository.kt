@@ -82,6 +82,37 @@ class AnswerRepository(
             return Answer(emergencyText, Source.LOCAL)
         }
 
+        // 1b. OUT-OF-SCOPE DESTINATIONS (Fix D: deterministic Chennai-scope notice)
+        detectOutOfScopeDestination(effectiveQuestion)?.let { place ->
+            return Answer(
+                "Verified travel information for $place is not available right now. Semmozhi currently provides verified Chennai travel, transport, and attraction information.",
+                Source.LOCAL
+            )
+        }
+
+        // 1c. VAGUE NON-TRANSPORT CLARIFICATIONS (Fix G)
+        val vagueLower = trimmed.lowercase(Locale.ROOT).trimEnd('?', '.', '!', ' ')
+        if (vagueLower == "where should i go" || vagueLower == "where can i go") {
+            return Answer(
+                "I'd love to help! What kind of place are you looking for — a beach, temple, shopping mall, or museum?",
+                Source.LOCAL
+            )
+        }
+        if ((vagueLower == "what can i do" || vagueLower == "what to do" || vagueLower == "things to do") &&
+            resolvedDest == null && beforeMemory == null
+        ) {
+            return Answer(
+                "Which place in Chennai are you asking about?",
+                Source.LOCAL
+            )
+        }
+        if (hasAnaphora && beforeMemory == null && classification.intent == TravelIntent.DISTANCE_DIRECTIONS) {
+            return Answer(
+                "Which place in Chennai would you like the distance to?",
+                Source.LOCAL
+            )
+        }
+
         // 2. TRANSPORT INTENTS (Deterministic transit GTFS / dynamic MTC scheduled timing)
         if (classification.intent == TravelIntent.TRANSPORT_NEARBY ||
             classification.intent == TravelIntent.TRANSPORT_ROUTE_SEARCH ||
@@ -125,6 +156,25 @@ class AnswerRepository(
         // 4. LOCATION-DEPENDENT INTENTS
         when (classification.intent) {
             TravelIntent.NEARBY_ATTRACTIONS -> {
+                val categoryFilter = extractNearbyCategory(trimmed)
+                val namedLandmark = resolvedDest ?: QueryProcessor.aliasMatcher?.resolveDestination(effectiveQuestion)
+
+                if (namedLandmark != null) {
+                    // Fix F: Named landmark nearby MUST NOT use phone GPS
+                    val landmarkResult = remote.askNearby(
+                        question = trimmed,
+                        destination = namedLandmark.canonicalName,
+                        category = categoryFilter
+                    )
+                    if (landmarkResult != null && landmarkResult.answer.isNotBlank()) {
+                        return Answer(landmarkResult.answer, Source.BACKEND)
+                    }
+                    return Answer(
+                        "Unable to connect to the nearby attractions service right now. Please check your network connection.",
+                        Source.LOCAL
+                    )
+                }
+
                 var lat = userLat
                 var lon = userLon
                 if ((lat == null || lon == null) && location.hasLocationPermission() && location.isLocationEnabled()) {
@@ -143,8 +193,13 @@ class AnswerRepository(
                     }
                     return Answer(message, Source.LOCAL)
                 }
-                // Phase 6A: One-time current-location resolution -> destinations-nearby.php
-                val nearbyResult = remote.askNearby(trimmed, lat, lon)
+                // Phase 6A / Step 11A: GPS proximity -> destinations-nearby.php (with optional category)
+                val nearbyResult = remote.askNearby(
+                    question = trimmed,
+                    userLat = lat,
+                    userLon = lon,
+                    category = categoryFilter
+                )
                 if (nearbyResult != null && nearbyResult.answer.isNotBlank()) {
                     return Answer(nearbyResult.answer, Source.BACKEND)
                 }
@@ -300,6 +355,49 @@ class AnswerRepository(
             "I don't have an answer for that yet. Try asking about safety, transport, money, phrases, food, hotels or emergencies. In an emergency, call 112."
         )
         return Answer(noAnswer, Source.NONE)
+    }
+
+    private fun detectOutOfScopeDestination(query: String): String? {
+        val lower = query.lowercase(Locale.ROOT)
+        val outOfScopeCities = listOf(
+            "ooty" to "Ooty",
+            "udhagamandalam" to "Ooty",
+            "coimbatore" to "Coimbatore",
+            "bengaluru" to "Bengaluru",
+            "bangalore" to "Bengaluru",
+            "madurai" to "Madurai",
+            "pondicherry" to "Pondicherry",
+            "puducherry" to "Pondicherry",
+            "kodaikanal" to "Kodaikanal",
+            "trichy" to "Trichy",
+            "tiruchirappalli" to "Trichy",
+            "salem" to "Salem",
+            "vellore" to "Vellore",
+            "kanyakumari" to "Kanyakumari",
+            "mysore" to "Mysuru",
+            "mysuru" to "Mysuru",
+            "munnar" to "Munnar",
+            "tirupati" to "Tirupati"
+        )
+        for ((token, displayName) in outOfScopeCities) {
+            if (Regex("\\b${Regex.escape(token)}\\b").containsMatchIn(lower)) {
+                return displayName
+            }
+        }
+        return null
+    }
+
+    private fun extractNearbyCategory(query: String): String? {
+        val lower = query.lowercase(Locale.ROOT)
+        return when {
+            Regex("\\b(?:shopping\\s+malls?|malls?)\\b").containsMatchIn(lower) -> "Shopping Mall"
+            Regex("\\bbeach(?:es)?\\b").containsMatchIn(lower) -> "Beach"
+            Regex("\\btemples?\\b").containsMatchIn(lower) -> "Temple"
+            Regex("\\bmuseums?\\b").containsMatchIn(lower) -> "Museum"
+            Regex("\\bparks?\\b").containsMatchIn(lower) -> "Park"
+            Regex("\\bchurch(?:es)?\\b").containsMatchIn(lower) -> "Church"
+            else -> null
+        }
     }
 
     private fun getStringSafe(resId: Int, defaultStr: String): String {

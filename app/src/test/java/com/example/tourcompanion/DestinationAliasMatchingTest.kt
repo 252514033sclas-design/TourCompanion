@@ -65,6 +65,7 @@ class DestinationAliasMatchingTest {
             20 to "Our Lady of Light Church (Luz Church)",
             24 to "DakshinaChitra Heritage Museum",
             31 to "Semmozhi Poonga",
+            33 to "Theosophical Society, Adyar",
             36 to "Arignar Anna Zoological Park (Vandalur Zoo)",
             50 to "Royapuram Railway Station",
             51 to "VR Chennai",
@@ -657,5 +658,39 @@ class DestinationAliasMatchingTest {
             val intent = QueryProcessor.classifyTravelIntent(q)
             assertTrue("Query '$q' must NOT be DESTINATION_DISCOVERY", intent.intent != TravelIntent.DESTINATION_DISCOVERY)
         }
+    }
+
+    @Test
+    fun testTheosophicalSocietyShortName_ResolvesTo33() {
+        val result = matcher.resolveDestination("Theosophical Society")
+        assertNotNull("Theosophical Society must resolve", result)
+        assertEquals(33, result!!.destinationId)
+        assertEquals("Theosophical Society, Adyar", result.canonicalName)
+    }
+
+    @Test
+    fun testTheosophicalSocietyCanonicalName_ResolvesTo33() {
+        val result = matcher.resolveDestination("Theosophical Society, Adyar")
+        assertNotNull("Theosophical Society, Adyar must resolve", result)
+        assertEquals(33, result!!.destinationId)
+        assertEquals("Theosophical Society, Adyar", result.canonicalName)
+    }
+
+    @Test
+    fun testTheosophicalSocietyTransportQuery_ReachesTransportRouteSearch() {
+        val query = "Which transport should I use to reach Theosophical Society?"
+        val intent = QueryProcessor.classifyTravelIntent(query)
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, intent.intent)
+        val ti = QueryProcessor.detectTransportIntent(query)
+        assertEquals(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, ti.subIntent)
+        assertEquals("Theosophical Society, Adyar", ti.destination)
+    }
+
+    @Test
+    fun testPhoenixMarketCityVariant_ResolvesTo53() {
+        val result = matcher.resolveDestination("Phoenix Market City Chennai")
+        assertNotNull("Phoenix Market City Chennai must resolve", result)
+        assertEquals(53, result!!.destinationId)
+        assertEquals("Phoenix Marketcity Chennai", result.canonicalName)
     }
 }

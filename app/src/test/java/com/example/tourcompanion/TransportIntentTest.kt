@@ -515,4 +515,15 @@ class TransportIntentTest {
         assertEquals(TravelIntent.DESTINATION_TIMING, res6.intent)
         assertEquals(TransportSubIntent.NONE, QueryProcessor.detectTransportIntent(q6).subIntent)
     }
+
+    @Test
+    fun testGovernmentTransportQueryClassifiedAsTransportRouteSearch() {
+        val query = "Suggest the any government transport to Marina Beach by my location"
+        val result = QueryProcessor.classifyTravelIntent(query)
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, result.intent)
+        assertNotNull(result.transportIntent)
+        assertEquals(TransportSubIntent.TRANSPORT_ROUTE_SEARCH, result.transportIntent?.subIntent)
+        assertEquals("Marina Beach", result.transportIntent?.destination)
+        assertNull(result.transportIntent?.origin)
+    }
 }

@@ -127,6 +127,11 @@
             android:screenOrientation="portrait" />
 
         <activity
+            android:name=".VoiceLabActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
             android:name=".SettingsActivity"
             android:exported="false"
             android:screenOrientation="portrait" />

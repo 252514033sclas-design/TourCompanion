@@ -4,53 +4,60 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.speech.RecognizerIntent
-import android.view.LayoutInflater
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
-import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButton
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-class AskSemmozhiActivity : AppCompatActivity() {
+class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
+    private val viewModel: ChatViewModel by viewModels()
+
+    private lateinit var semmozhiAvatarView: SemmozhiAvatarView
+    private lateinit var chatStatusText: TextView
+    private lateinit var speakerToggleButton: ImageButton
+    private lateinit var langEnglishButton: TextView
+    private lateinit var langTamilButton: TextView
+    private lateinit var langHindiButton: TextView
+
+    private lateinit var chatRecyclerView: RecyclerView
+    private lateinit var chatAdapter: ChatAdapter
+
+    private lateinit var starterChipsContainer: LinearLayout
     private lateinit var questionInput: EditText
-    private lateinit var askButton: Button
-    private lateinit var voiceButton: Button
-    private lateinit var chatScrollView: ScrollView
-    private lateinit var chatMessagesContainer: LinearLayout
-    private lateinit var emptyChatHint: TextView
-    private lateinit var saathiView: SaathiView
+    private lateinit var voiceButton: MaterialButton
+    private lateinit var askSemmozhiButton: MaterialButton
 
-    private lateinit var speaker: Speaker
-    private lateinit var repository: AnswerRepository
-    private lateinit var locationProvider: AppLocationManager
-    private val conversationHistory = ConversationHistory()
-    private var pendingQuestion: String? = null
-
-    private val locationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
-            val question = pendingQuestion
-            pendingQuestion = null
-            if (question.isNullOrBlank()) return@registerForActivityResult
-
-            val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-                permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-
-            val coords = if (granted) locationProvider.getLastKnownCoordinates() else null
-            executeQuestionAnswer(question, coords?.first, coords?.second)
-        }
+    private lateinit var answerRepository: AnswerRepository
+    private var textToSpeech: TextToSpeech? = null
+    private var nameSpeaker: NameSpeaker? = null
+    private var ttsReady = false
 
     private val microphonePermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -63,7 +70,7 @@ class AskSemmozhiActivity : AppCompatActivity() {
 
     private val voiceResultLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            saathiView.setState(SaathiView.State.IDLE)
+            viewModel.setUiState(ChatViewModel.UiState.IDLE)
             if (result.resultCode == RESULT_OK) {
                 val spoken = result.data
                     ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
@@ -71,7 +78,7 @@ class AskSemmozhiActivity : AppCompatActivity() {
 
                 if (!spoken.isNullOrBlank()) {
                     questionInput.setText(spoken)
-                    processQuestion()
+                    submitQuestion()
                 }
             }
         }
@@ -79,29 +86,192 @@ class AskSemmozhiActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Clear any previous session destination memory so each session starts fresh
         QueryProcessor.clearSessionDestination()
-        conversationHistory.clear()
 
         supportActionBar?.hide()
         setContentView(R.layout.activity_ask_semmozhi)
         EdgeToEdge.apply(this)
 
-        questionInput = findViewById(R.id.askQuestionInput)
-        askButton = findViewById(R.id.askSemmozhiButton)
-        voiceButton = findViewById(R.id.askVoiceButton)
-        chatScrollView = findViewById(R.id.chatScrollView)
-        chatMessagesContainer = findViewById(R.id.chatMessagesContainer)
-        emptyChatHint = findViewById(R.id.emptyChatHint)
-        saathiView = findViewById(R.id.saathiViewAsk)
+        answerRepository = AnswerRepository(this)
+        textToSpeech = TextToSpeech(this, this)
+        nameSpeaker = NameSpeaker(this)
 
-        findViewById<Button>(R.id.backAskButton).setOnClickListener { finish() }
+        bindViews()
+        setupHeader()
+        setupRecyclerView()
+        setupInputBar()
+        observeViewModel()
 
-        repository = AnswerRepository(this)
-        speaker = Speaker(this, saathiView)
-        locationProvider = AppServices.locationProvider(this)
+        // Handle initial query passed from Home or other activities
+        val initialQuery = intent.getStringExtra("EXTRA_INITIAL_QUERY") ?: intent.getStringExtra("EXTRA_QUESTION")
+        if (!initialQuery.isNullOrBlank()) {
+            viewModel.handleInitialQuery(initialQuery, answerRepository)
+        }
+    }
 
-        askButton.setOnClickListener { processQuestion() }
+    private fun bindViews() {
+        semmozhiAvatarView = findViewById(R.id.semmozhiAvatarView)
+        chatStatusText = findViewById(R.id.chatStatusText)
+        speakerToggleButton = findViewById(R.id.speakerToggleButton)
+        langEnglishButton = findViewById(R.id.langEnglishButton)
+        langTamilButton = findViewById(R.id.langTamilButton)
+        langHindiButton = findViewById(R.id.langHindiButton)
+
+        chatRecyclerView = findViewById(R.id.chatRecyclerView)
+        starterChipsContainer = findViewById(R.id.starterChipsContainer)
+        questionInput = findViewById(R.id.questionInput)
+        voiceButton = findViewById(R.id.voiceButton)
+        askSemmozhiButton = findViewById(R.id.askSemmozhiButton)
+    }
+
+    private fun setupHeader() {
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+
+        val chatHeader = findViewById<View>(R.id.chatHeader)
+        val basePadTop = chatHeader.paddingTop
+        ViewCompat.setOnApplyWindowInsetsListener(chatHeader) { v, insets ->
+            val statusBar = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            v.updatePadding(top = basePadTop + statusBar + (8 * v.resources.displayMetrics.density).toInt())
+            insets
+        }
+
+        findViewById<View>(R.id.backAskButton).setOnClickListener { finish() }
+
+        semmozhiAvatarView.startIdle()
+
+        // Spoken replies toggle
+        val spokenOn = Prefs.voiceEnabled(this)
+        viewModel.setSpokenReplies(spokenOn)
+        updateSpeakerIcon(spokenOn)
+
+        speakerToggleButton.setOnClickListener {
+            val newState = !viewModel.spokenReplies.value
+            viewModel.setSpokenReplies(newState)
+            Prefs.setVoiceEnabled(this, newState)
+            updateSpeakerIcon(newState)
+            if (!newState) {
+                nameSpeaker?.stop()
+            }
+        }
+
+        // Language Segmented Control
+        langEnglishButton.setOnClickListener { switchLanguage("en") }
+        langTamilButton.setOnClickListener { switchLanguage("ta") }
+        langHindiButton.setOnClickListener { switchLanguage("hi") }
+    }
+
+    private fun updateSpeakerIcon(enabled: Boolean) {
+        speakerToggleButton.setImageResource(
+            if (enabled) R.drawable.ic_volume_on else R.drawable.ic_volume_off
+        )
+    }
+
+    private fun switchLanguage(lang: String) {
+        viewModel.setLanguage(lang)
+        updateLanguagePillUI(lang)
+        updateStarterChips(lang)
+        if (ttsReady && textToSpeech != null) {
+            val loc = when (lang) {
+                "ta" -> Locale("ta", "IN")
+                "hi" -> Locale("hi", "IN")
+                else -> Locale.ENGLISH
+            }
+            textToSpeech?.language = loc
+        }
+    }
+
+    private fun updateLanguagePillUI(lang: String) {
+        val activeBg = R.drawable.bg_segmented_thumb
+        val activeText = ContextCompat.getColor(this, R.color.primary)
+        val inactiveText = ContextCompat.getColor(this, R.color.white)
+
+        langEnglishButton.background = if (lang == "en") ContextCompat.getDrawable(this, activeBg) else null
+        langEnglishButton.setTextColor(if (lang == "en") activeText else inactiveText)
+
+        langTamilButton.background = if (lang == "ta") ContextCompat.getDrawable(this, activeBg) else null
+        langTamilButton.setTextColor(if (lang == "ta") activeText else inactiveText)
+
+        langHindiButton.background = if (lang == "hi") ContextCompat.getDrawable(this, activeBg) else null
+        langHindiButton.setTextColor(if (lang == "hi") activeText else inactiveText)
+    }
+
+    private fun updateStarterChips(lang: String) {
+        starterChipsContainer.removeAllViews()
+
+        val chips = when (lang) {
+            "ta" -> listOf(
+                "குடிநீர் பாதுகாப்பானதா?",
+                "டாக்ஸி எப்படி பிடிப்பது?",
+                "அருகிலுள்ள மருத்துவமனை",
+                "தமிழில் பயனுள்ள சொற்கள்"
+            )
+            "hi" -> listOf(
+                "क्या पीने का पानी सुरक्षित है?",
+                "टैक्सी कैसे मिलेगी?",
+                "निकटतम अस्पताल",
+                "तमिल में उपयोगी वाक्य"
+            )
+            else -> listOf(
+                "Is the tap water safe?",
+                "How do I get a taxi?",
+                "Nearest hospital",
+                "Phrases in Tamil"
+            )
+        }
+
+        chips.forEach { chipText ->
+            val button = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                text = chipText
+                setTextColor(ContextCompat.getColor(context, R.color.primary))
+                strokeColor = ContextCompat.getColorStateList(context, R.color.stroke)
+                strokeWidth = (1 * resources.displayMetrics.density).toInt()
+                backgroundTintList = ContextCompat.getColorStateList(context, R.color.white)
+                cornerRadius = (18 * resources.displayMetrics.density).toInt()
+                textSize = 12f
+                isAllCaps = false
+                setOnClickListener {
+                    questionInput.setText(chipText)
+                    submitQuestion()
+                }
+            }
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(0, 0, (8 * resources.displayMetrics.density).toInt(), 0)
+            }
+            starterChipsContainer.addView(button, lp)
+        }
+    }
+
+    private fun setupRecyclerView() {
+        chatAdapter = ChatAdapter { semmozhiMsg ->
+            viewModel.skipReveal(semmozhiMsg.id)
+            nameSpeaker?.stop()
+        }
+
+        chatRecyclerView.apply {
+            layoutManager = LinearLayoutManager(this@AskSemmozhiActivity).apply {
+                stackFromEnd = true
+            }
+            adapter = chatAdapter
+        }
+    }
+
+    private fun setupInputBar() {
+        askSemmozhiButton.isEnabled = false
+
+        questionInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                askSemmozhiButton.isEnabled = !s.isNullOrBlank()
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+
+        askSemmozhiButton.setOnClickListener {
+            submitQuestion()
+        }
 
         voiceButton.setOnClickListener {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
@@ -112,24 +282,111 @@ class AskSemmozhiActivity : AppCompatActivity() {
                 startVoiceInput()
             }
         }
+    }
 
-        questionInput.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_SEND ||
-                actionId == EditorInfo.IME_ACTION_DONE ||
-                actionId == EditorInfo.IME_ACTION_GO
-            ) {
-                if (askButton.isEnabled) {
-                    processQuestion()
+    private fun submitQuestion() {
+        val query = questionInput.text.toString().trim()
+        if (query.isBlank()) return
+
+        nameSpeaker?.stop()
+        questionInput.setText("")
+        viewModel.sendQuery(query, answerRepository)
+    }
+
+    private fun observeViewModel() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    viewModel.messages.collectLatest { list ->
+                        if (list.isEmpty()) {
+                            // Add Welcome bubble
+                            val name = Session.userName(this@AskSemmozhiActivity).trim().substringBefore(' ')
+                            val welcomeName = if (Session.isLoggedIn(this@AskSemmozhiActivity) && name.isNotEmpty()) name else "Traveller"
+                            val welcomeText = "Vanakkam $welcomeName! I'm Semmozhi, your travel buddy. Ask me about places, transport or safety."
+                            val welcomeMsg = ChatMessage.SemmozhiText("welcome", welcomeText)
+                            chatAdapter.submitList(listOf(welcomeMsg))
+                        } else {
+                            chatAdapter.submitList(list) {
+                                chatRecyclerView.post {
+                                    chatRecyclerView.smoothScrollToPosition(chatAdapter.itemCount - 1)
+                                }
+                            }
+                        }
+                    }
                 }
-                true
-            } else {
-                false
+
+                launch {
+                    viewModel.uiState.collectLatest { state ->
+                        updateUiState(state)
+                    }
+                }
+
+                launch {
+                    viewModel.language.collectLatest { lang ->
+                        updateLanguagePillUI(lang)
+                        updateStarterChips(lang)
+                    }
+                }
             }
         }
+    }
 
-        chatMessagesContainer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            scrollToBottom()
+    private fun updateUiState(state: ChatViewModel.UiState) {
+        val langName = when (viewModel.language.value) {
+            "ta" -> "Tamil"
+            "hi" -> "Hindi"
+            else -> "English"
         }
+
+        when (state) {
+            ChatViewModel.UiState.IDLE -> {
+                chatStatusText.text = "Online · ready to help"
+                semmozhiAvatarView.setViseme(SemmozhiAvatarView.Viseme.REST)
+            }
+            ChatViewModel.UiState.LISTENING -> {
+                chatStatusText.text = "Online · listening..."
+            }
+            ChatViewModel.UiState.THINKING -> {
+                chatStatusText.text = "Online · thinking..."
+                semmozhiAvatarView.setViseme(SemmozhiAvatarView.Viseme.REST)
+            }
+            ChatViewModel.UiState.SPEAKING -> {
+                chatStatusText.text = "Online · speaking $langName"
+                val lastSemmozhiMsg = viewModel.messages.value.lastOrNull { it is ChatMessage.SemmozhiText } as? ChatMessage.SemmozhiText
+                if (lastSemmozhiMsg != null && viewModel.spokenReplies.value) {
+                    speakAnswer(lastSemmozhiMsg)
+                }
+            }
+        }
+    }
+
+    private fun speakAnswer(msg: ChatMessage.SemmozhiText) {
+        val tts = textToSpeech
+        if (!ttsReady || tts == null || !viewModel.spokenReplies.value) return
+
+        val lang = viewModel.language.value
+        nameSpeaker?.speak(
+            mainTts = tts,
+            text = msg.text,
+            languageCode = lang,
+            callback = object : NameSpeaker.Callback {
+                override fun onWordRange(displayStart: Int, displayEnd: Int) {
+                    viewModel.updateWordHighlight(msg.id, displayStart, displayEnd)
+                }
+
+                override fun onViseme(viseme: SemmozhiAvatarView.Viseme) {
+                    semmozhiAvatarView.setViseme(viseme)
+                }
+
+                override fun onDone() {
+                    viewModel.finishSpeechReveal(msg.id)
+                }
+
+                override fun onError() {
+                    viewModel.finishSpeechReveal(msg.id)
+                }
+            }
+        )
     }
 
     private fun startVoiceInput() {
@@ -143,127 +400,33 @@ class AskSemmozhiActivity : AppCompatActivity() {
         }
 
         try {
-            saathiView.setState(SaathiView.State.LISTENING)
+            viewModel.setUiState(ChatViewModel.UiState.LISTENING)
             voiceResultLauncher.launch(intent)
         } catch (e: ActivityNotFoundException) {
-            saathiView.setState(SaathiView.State.IDLE)
+            viewModel.setUiState(ChatViewModel.UiState.IDLE)
             Toast.makeText(this, R.string.voice_unavailable, Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun processQuestion() {
-        if (!askButton.isEnabled) {
-            return
-        }
-
-        val question = questionInput.text.toString().trim()
-
-        if (question.isEmpty()) {
-            Toast.makeText(this, R.string.type_question_first, Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        speaker.stop()
-
-        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-        imm.hideSoftInputFromWindow(questionInput.windowToken, 0)
-
-        emptyChatHint.visibility = View.GONE
-
-        // 1. Add user message bubble and record user turn in session history
-        addUserMessage(question)
-        conversationHistory.addUserMessage(question)
-        questionInput.setText("")
-
-        val classification = QueryProcessor.classifyTravelIntent(question)
-        val needsLocation = classification.intent == TravelIntent.TRANSPORT_NEARBY ||
-            classification.intent == TravelIntent.NEARBY_ATTRACTIONS ||
-            classification.intent == TravelIntent.DISTANCE_DIRECTIONS
-
-        val coords = if (needsLocation && locationProvider.hasLocationPermission()) {
-            locationProvider.getLastKnownCoordinates()
-        } else {
-            null
-        }
-
-        val historySnapshot = conversationHistory.messages()
-        executeQuestionAnswer(question, coords?.first, coords?.second, historySnapshot)
-    }
-
-    private fun executeQuestionAnswer(
-        question: String,
-        userLat: Double?,
-        userLon: Double?,
-        historySnapshot: List<ConversationMessage> = emptyList()
-    ) {
-        // 2. Add Semmozhi message bubble with loading/thinking state
-        val answerTextView = addSemmozhiMessage(getString(R.string.thinking))
-
-        askButton.isEnabled = false
-        voiceButton.isEnabled = false
-        saathiView.setState(SaathiView.State.THINKING)
-        scrollToBottom()
-
-        lifecycleScope.launch {
-            try {
-                val answer = repository.answer(question, userLat, userLon, historySnapshot)
-                conversationHistory.addAssistantMessage(answer.text)
-                answerTextView.text = answer.text
-                if (!speaker.speak(answer.text)) {
-                    saathiView.setState(SaathiView.State.IDLE)
-                }
-            } catch (e: Exception) {
-                val fallback = getString(R.string.no_answer)
-                answerTextView.text = fallback
-                if (!speaker.speak(fallback)) {
-                    saathiView.setState(SaathiView.State.IDLE)
-                }
-            } finally {
-                if (saathiView.state == SaathiView.State.THINKING && !Prefs.voiceEnabled(this@AskSemmozhiActivity)) {
-                    saathiView.setState(SaathiView.State.IDLE)
-                }
-                askButton.isEnabled = true
-                voiceButton.isEnabled = true
-                scrollToBottom()
-            }
-        }
-    }
-
-    private fun addUserMessage(text: String) {
-        val inflater = LayoutInflater.from(this)
-        val view = inflater.inflate(R.layout.item_chat_user, chatMessagesContainer, false)
-        val textView = view.findViewById<TextView>(R.id.userMessageText)
-        textView.text = text
-        chatMessagesContainer.addView(view)
-    }
-
-    private fun addSemmozhiMessage(initialText: String): TextView {
-        val inflater = LayoutInflater.from(this)
-        val view = inflater.inflate(R.layout.item_chat_semmozhi, chatMessagesContainer, false)
-        val textView = view.findViewById<TextView>(R.id.askAnswerText)
-        textView.text = initialText
-        chatMessagesContainer.addView(view)
-        return textView
-    }
-
-    private fun scrollToBottom() {
-        chatScrollView.post {
-            chatScrollView.fullScroll(View.FOCUS_DOWN)
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) {
+            ttsReady = true
+            textToSpeech?.language = Locale.ENGLISH
+            textToSpeech?.setSpeechRate(0.95f)
         }
     }
 
     override fun onStop() {
-        if (saathiView.state == SaathiView.State.LISTENING) {
-            saathiView.setState(SaathiView.State.IDLE)
-        }
-        speaker.stop()
+        nameSpeaker?.stop()
+        textToSpeech?.stop()
         super.onStop()
     }
 
     override fun onDestroy() {
         QueryProcessor.clearSessionDestination()
-        conversationHistory.clear()
-        speaker.shutdown()
+        nameSpeaker?.shutdown()
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
         super.onDestroy()
     }
 }

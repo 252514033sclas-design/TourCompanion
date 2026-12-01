@@ -170,9 +170,11 @@ class AiAnswerClient(
 
     suspend fun askNearby(
         question: String,
-        userLat: Double,
-        userLon: Double,
-        radiusKm: Double = 15.0
+        userLat: Double? = null,
+        userLon: Double? = null,
+        radiusKm: Double? = null,
+        destination: String? = null,
+        category: String? = null
     ): BackendAnswer? = withContext(Dispatchers.IO) {
         val trimmed = question.trim()
         if (trimmed.isEmpty()) return@withContext null
@@ -180,12 +182,21 @@ class AiAnswerClient(
         try {
             val bodyJson = JSONObject().apply {
                 put("question", trimmed)
-                put("latitude", userLat)
-                put("longitude", userLon)
-                put("radius_km", radiusKm)
+                if (!destination.isNullOrBlank()) {
+                    put("destination", destination.trim())
+                } else if (userLat != null && userLon != null) {
+                    put("latitude", userLat)
+                    put("longitude", userLon)
+                }
+                if (radiusKm != null) {
+                    put("radius_km", radiusKm)
+                }
+                if (!category.isNullOrBlank()) {
+                    put("category", category.trim())
+                }
             }
 
-            Log.d("AiAnswerClient", "ASK_NEARBY: sending '$trimmed' ($userLat, $userLon) to $nearbyEndpoint")
+            Log.d("AiAnswerClient", "ASK_NEARBY: sending '$trimmed' (dest=$destination, cat=$category, lat=$userLat, lon=$userLon) to $nearbyEndpoint")
 
             val request = Request.Builder()
                 .url(nearbyEndpoint)

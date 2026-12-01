@@ -1,41 +1,35 @@
 package com.example.tourcompanion
 
 import android.Manifest
-import android.content.ActivityNotFoundException
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
-import android.speech.RecognizerIntent
 import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
-import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.android.material.floatingactionbutton.FloatingActionButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var saathiView: SaathiView
-    private lateinit var answerText: TextView
-
-    private lateinit var askButton: Button
     private lateinit var emergencyButton: View
 
     private lateinit var bottomNav: BottomNavigationView
+    private lateinit var chatFab: FloatingActionButton
     private lateinit var panelHome: View
     private lateinit var panelExplore: View
     private lateinit var panelSafety: View
@@ -48,10 +42,7 @@ class MainActivity : AppCompatActivity() {
     private var profileJoinedView: TextView? = null
     private var profileBuiltForLoggedIn: Boolean? = null
 
-    private lateinit var speaker: Speaker
-    private lateinit var repository: AnswerRepository
     private lateinit var locationProvider: AppLocationManager
-    private var pendingQuestion: String? = null
     private var hasPromptedLocationPermission = false
 
     private val locationPermissionLauncher =
@@ -62,38 +53,6 @@ class MainActivity : AppCompatActivity() {
             if (granted) {
                 locationProvider.getLastKnownCoordinates()
             }
-
-            val question = pendingQuestion
-            pendingQuestion = null
-            if (!question.isNullOrBlank()) {
-                answerQuestion(question)
-            }
-        }
-
-    private val microphonePermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
-                startVoiceInput()
-            } else {
-                Toast.makeText(this, R.string.mic_permission_needed, Toast.LENGTH_SHORT).show()
-            }
-        }
-
-    private val voiceResultLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == RESULT_OK) {
-                val spoken = result.data
-                    ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                    ?.firstOrNull()
-
-                if (!spoken.isNullOrBlank()) {
-                    answerQuestion(spoken)
-                } else {
-                    saathiView.setState(SaathiView.State.IDLE)
-                }
-            } else {
-                saathiView.setState(SaathiView.State.IDLE)
-            }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -103,51 +62,48 @@ class MainActivity : AppCompatActivity() {
         EdgeToEdge.apply(this)
 
         saathiView = findViewById(R.id.saathiView)
-        answerText = findViewById(R.id.answerText)
-        askButton = findViewById(R.id.askButton)
         emergencyButton = findViewById(R.id.emergencyButton)
+        chatFab = findViewById(R.id.chatFab)
 
-        repository = AnswerRepository(this)
-        speaker = Speaker(this, saathiView)
         locationProvider = AppServices.locationProvider(this)
         initForegroundLocation()
 
-        askButton.setOnClickListener {
+        val openChat = {
             startActivity(Intent(this, AskSemmozhiActivity::class.java))
+            overridePendingTransition(0, 0)
         }
+
+        saathiView.setOnClickListener { openChat() }
+        findViewById<View>(R.id.semmozhiHeaderFrame).setOnClickListener { openChat() }
+        chatFab.setOnClickListener { openChat() }
 
         emergencyButton.setOnClickListener {
             startActivity(Intent(this, EmergencyActivity::class.java))
+            overridePendingTransition(0, 0)
         }
 
         setUpTabs()
         setUpHome()
+        startBreathingAnimation()
     }
 
     // ---------------------------------------------------------
-    // Home: greeting, quick tiles, suggestion chips
+    // Home: greeting, quick tiles
     // ---------------------------------------------------------
 
     private fun setUpHome() {
         updateGreeting()
 
         fun tile(id: Int, target: Class<*>) {
-            findViewById<View>(id).setOnClickListener { startActivity(Intent(this, target)) }
+            findViewById<View>(id).setOnClickListener {
+                startActivity(Intent(this, target))
+                overridePendingTransition(0, 0)
+            }
         }
         tile(R.id.quickTips, TipsHubActivity::class.java)
         tile(R.id.quickPhrases, UsefulPhrasesActivity::class.java)
         tile(R.id.quickPacking, PackingActivity::class.java)
         tile(R.id.quickHelplines, HelplinesActivity::class.java)
-
-        val chips = findViewById<LinearLayout>(R.id.suggestionContainer)
-        for (suggestion in resources.getStringArray(R.array.suggestions)) {
-            val chip = LayoutInflater.from(this).inflate(R.layout.item_chip, chips, false) as TextView
-            chip.text = suggestion
-            chip.setOnClickListener {
-                answerQuestion(suggestion)
-            }
-            chips.addView(chip)
-        }
     }
 
     private fun updateGreeting() {
@@ -157,6 +113,25 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.home_greeting_named, first)
         } else {
             getString(R.string.home_greeting_guest)
+        }
+    }
+
+    private fun startBreathingAnimation() {
+        try {
+            val scaleX = ObjectAnimator.ofFloat(saathiView, "scaleX", 1.0f, 1.03f).apply {
+                duration = 3000L
+                repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.REVERSE
+            }
+            val scaleY = ObjectAnimator.ofFloat(saathiView, "scaleY", 1.0f, 1.03f).apply {
+                duration = 3000L
+                repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.REVERSE
+            }
+            scaleX.start()
+            scaleY.start()
+        } catch (e: Exception) {
+            // Ignore animation errors on reduced motion or unsupported devices
         }
     }
 
@@ -219,6 +194,7 @@ class MainActivity : AppCompatActivity() {
     ) {
         UiKit.addMenuRow(container, icon, getString(title), getString(subtitle), accent) {
             startActivity(Intent(this, target))
+            overridePendingTransition(0, 0)
         }
     }
 
@@ -230,6 +206,8 @@ class MainActivity : AppCompatActivity() {
         panelExplore.visibility = if (itemId == R.id.nav_explore) View.VISIBLE else View.GONE
         panelSafety.visibility = if (itemId == R.id.nav_safety) View.VISIBLE else View.GONE
         panelProfile.visibility = if (itemId == R.id.nav_profile) View.VISIBLE else View.GONE
+
+        chatFab.visibility = if (itemId == R.id.nav_home) View.VISIBLE else View.GONE
 
         if (itemId == R.id.nav_profile) {
             updateProfileData(fetchRemote = false)
@@ -256,7 +234,7 @@ class MainActivity : AppCompatActivity() {
 
         container.addView(header)
 
-        row(container, "🎙️", R.string.menu_voice, R.string.menu_voice_sub, VoiceCheckActivity::class.java)
+        row(container, "🎙️", R.string.menu_voice, R.string.menu_voice_sub, VoiceLabActivity::class.java)
         row(container, "⚙️", R.string.menu_settings, R.string.menu_settings_sub, SettingsActivity::class.java)
         row(container, "ℹ️", R.string.menu_about, R.string.menu_about_sub, AboutActivity::class.java)
 
@@ -272,6 +250,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             UiKit.addMenuRow(container, "🔐", getString(R.string.menu_login), getString(R.string.menu_login_sub)) {
                 startActivity(Intent(this, AuthActivity::class.java))
+                overridePendingTransition(0, 0)
             }
         }
 
@@ -337,7 +316,6 @@ class MainActivity : AppCompatActivity() {
             .setTitle(R.string.logout_title)
             .setMessage(R.string.logout_message)
             .setPositiveButton(R.string.logout_confirm) { _, _ ->
-                speaker.stop()
                 Session.logOut(this)
                 openWelcomeScreen()
             }
@@ -374,7 +352,6 @@ class MainActivity : AppCompatActivity() {
             val deleted = AppServices.userRepository(applicationContext).deleteAccount(userId, password)
 
             if (deleted) {
-                speaker.stop()
                 Prefs.deleteUserData(this@MainActivity, userId)
                 Session.logOut(this@MainActivity)
                 Toast.makeText(this@MainActivity, R.string.delete_done, Toast.LENGTH_LONG).show()
@@ -391,6 +368,7 @@ class MainActivity : AppCompatActivity() {
             Intent(this, AuthActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         )
+        overridePendingTransition(0, 0)
         finish()
     }
 
@@ -415,123 +393,5 @@ class MainActivity : AppCompatActivity() {
                 )
             )
         }
-    }
-
-    private fun answerQuestion(question: String) {
-        val classification = QueryProcessor.classifyTravelIntent(question)
-        val needsLocation = classification.intent == TravelIntent.TRANSPORT_NEARBY ||
-            classification.intent == TravelIntent.NEARBY_ATTRACTIONS ||
-            classification.intent == TravelIntent.DISTANCE_DIRECTIONS
-
-        if (needsLocation && !locationProvider.hasLocationPermission() && !hasPromptedLocationPermission) {
-            hasPromptedLocationPermission = true
-            pendingQuestion = question
-            locationPermissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                )
-            )
-            return
-        }
-
-        hideKeyboard()
-        answerText.text = getString(R.string.thinking)
-        setBusy(true)
-        saathiView.setState(SaathiView.State.THINKING)
-
-        lifecycleScope.launch {
-            val coords = if (needsLocation && locationProvider.hasLocationPermission()) {
-                locationProvider.getFreshCoordinates() ?: locationProvider.getLastKnownCoordinates()
-            } else {
-                null
-            }
-
-            try {
-                val answer = repository.answer(question, coords?.first, coords?.second)
-                answerText.text = answer.text
-                if (!speaker.speak(answer.text)) {
-                    saathiView.setState(SaathiView.State.IDLE)
-                }
-            } catch (e: Exception) {
-                val fallback = getString(R.string.no_answer)
-                answerText.text = fallback
-                saathiView.setState(SaathiView.State.IDLE)
-            } finally {
-                if (saathiView.state == SaathiView.State.THINKING && !Prefs.voiceEnabled(this@MainActivity)) {
-                    saathiView.setState(SaathiView.State.IDLE)
-                }
-                setBusy(false)
-            }
-        }
-    }
-
-    private fun executeQuestionAnswer(question: String, userLat: Double?, userLon: Double?) {
-
-        hideKeyboard()
-        answerText.text = getString(R.string.thinking)
-        setBusy(true)
-        saathiView.setState(SaathiView.State.THINKING)
-
-        lifecycleScope.launch {
-            try {
-                val answer = repository.answer(question, userLat, userLon)
-                answerText.text = answer.text
-                if (!speaker.speak(answer.text)) {
-                    saathiView.setState(SaathiView.State.IDLE)
-                }
-            } catch (e: Exception) {
-                val fallback = getString(R.string.no_answer)
-                answerText.text = fallback
-                saathiView.setState(SaathiView.State.IDLE)
-            } finally {
-                if (saathiView.state == SaathiView.State.THINKING && !Prefs.voiceEnabled(this@MainActivity)) {
-                    saathiView.setState(SaathiView.State.IDLE)
-                }
-                setBusy(false)
-            }
-        }
-    }
-
-    private fun setBusy(busy: Boolean) {
-        askButton.isEnabled = !busy
-    }
-
-    private fun startVoiceInput() {
-
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(
-                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-            )
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
-            putExtra(RecognizerIntent.EXTRA_PROMPT, getString(R.string.voice_prompt))
-        }
-
-        try {
-            saathiView.setState(SaathiView.State.LISTENING)
-            voiceResultLauncher.launch(intent)
-        } catch (e: ActivityNotFoundException) {
-            saathiView.setState(SaathiView.State.IDLE)
-            Toast.makeText(this, R.string.voice_unavailable, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun hideKeyboard() {
-        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-        val token = currentFocus?.windowToken
-        if (token != null) {
-            imm.hideSoftInputFromWindow(token, 0)
-        }
-    }
-
-    override fun onStop() {
-        speaker.stop()
-        super.onStop()
-    }
-
-    override fun onDestroy() {
-        speaker.shutdown()
-        super.onDestroy()
     }
 }

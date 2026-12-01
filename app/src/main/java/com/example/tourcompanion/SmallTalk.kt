@@ -3,7 +3,7 @@ package com.example.tourcompanion
 import java.util.Locale
 
 /**
- * Friendly conversation for short, whole-sentence messages (greetings, thanks, "who are you").
+ * Friendly conversation for short, whole-sentence messages (greetings, thanks, acknowledgments, "who are you").
  * Each intent has several replies and one is chosen at random, so Semmozhi does not sound robotic.
  * Pure Kotlin, so it can be tested without a phone.
  */
@@ -59,10 +59,29 @@ object SmallTalk {
         ),
 
         Intent(
-            Regex("^(how are you|how are you doing|how r u|are you ok|are you okay)$"),
+            Regex("^(how are you|how are you doing|how r u|are you ok|are you okay|epdi irukinga|epdi irukeenga|eppadi irukinga|eppadi irukeenga|nalla irukingala|enna panreenga)( semmozhi)?$"),
             listOf(
                 "I'm doing great, thank you! How can I help with your trip?",
+                "Naan nalla irukken, nandri! How can I help with your Chennai trip?",
                 "Feeling cheerful and ready to help. Where are you travelling?"
+            )
+        ),
+
+        Intent(
+            Regex("^(ok|okay|k|cool|sure|alright|fine|super|nice|got it|done|yes|yeah|yup|seri|sari)( semmozhi)?$"),
+            listOf(
+                "Great! What would you like to explore in Chennai?",
+                "Sure! What can I help you with?",
+                "Alright! Ask me about places, transport, or safety in Chennai.",
+                "Super! What would you like to know?"
+            )
+        ),
+
+        Intent(
+            Regex("^(saptingala|saapteengala|saaptiya|saaptiyacha|saapdacha)( semmozhi)?$"),
+            listOf(
+                "Naan nalla irukken, nandri! Naan AI, so naan saapida maatten. How is your trip going?",
+                "Nalla irukken, nandri! What can I help you explore in Chennai?"
             )
         )
     )
