@@ -38,6 +38,9 @@ class AnswerRepository(
 
         fun namedOriginRoutingLimitationMessage(targetName: String, originName: String): String =
             "I can identify $targetName, but Semmozhi can't calculate a route from $originName yet. Your phone's current location is used only for distance estimates."
+
+        fun outOfScopeMessage(destinationName: String): String =
+            "Sorry, I don't have verified information about $destinationName. I can provide travel information related to Chennai."
     }
 
     enum class Source { BACKEND, LOCAL, SMALL_TALK, NONE, TRANSPORT }
@@ -125,26 +128,58 @@ class AnswerRepository(
         // 4. LOCATION-DEPENDENT INTENTS
         when (classification.intent) {
             TravelIntent.NEARBY_ATTRACTIONS -> {
-                var lat = userLat
-                var lon = userLon
-                if ((lat == null || lon == null) && location.hasLocationPermission() && location.isLocationEnabled()) {
-                    val fresh = location.getFreshCoordinates() ?: location.getLastKnownCoordinates()
-                    if (fresh != null) {
-                        lat = fresh.first
-                        lon = fresh.second
+                val categoryFilter = QueryProcessor.extractCategoryFilter(effectiveQuestion)
+
+                // Check if a landmark origin is mentioned (e.g. "Marina Beach" in "What is near Marina Beach?")
+                val candidateLandmark = QueryProcessor.extractCandidateTarget(effectiveQuestion)
+                val resolvedLandmark = if (!candidateLandmark.isNullOrBlank()) {
+                    local.resolveDestination(candidateLandmark)
+                        ?: QueryProcessor.aliasMatcher?.resolveDestination(candidateLandmark)
+                } else null
+
+                var lat: Double? = null
+                var lon: Double? = null
+                var excludeId: Int? = null
+                var originName: String? = null
+
+                if (resolvedLandmark != null) {
+                    // Case 1: Landmark Origin — Use landmark's verified coordinates, DO NOT use or request phone GPS!
+                    val coords = QueryProcessor.getDestinationCoordinates(resolvedLandmark.canonicalName)
+                    lat = coords?.first ?: 13.0499
+                    lon = coords?.second ?: 80.2824
+                    excludeId = resolvedLandmark.destinationId
+                    originName = resolvedLandmark.canonicalName
+                } else {
+                    // Case 2: User Location Origin — Use fresh live GPS
+                    lat = userLat
+                    lon = userLon
+                    if ((lat == null || lon == null) && location.hasLocationPermission() && location.isLocationEnabled()) {
+                        val fresh = location.getFreshCoordinates() ?: location.getLastKnownCoordinates()
+                        if (fresh != null) {
+                            lat = fresh.first
+                            lon = fresh.second
+                        }
+                    }
+                    if (lat == null || lon == null) {
+                        val message = when {
+                            !location.hasLocationPermission() -> NEARBY_ATTRACTIONS_UNAVAILABLE
+                            location.isLocationManagerAvailable() && !location.isLocationEnabled() -> LOCATION_DISABLED_MESSAGE
+                            location.isLocationManagerAvailable() -> LOCATION_FIX_UNAVAILABLE_MESSAGE
+                            else -> NEARBY_ATTRACTIONS_UNAVAILABLE
+                        }
+                        return Answer(message, Source.LOCAL)
                     }
                 }
-                if (lat == null || lon == null) {
-                    val message = when {
-                        !location.hasLocationPermission() -> NEARBY_ATTRACTIONS_UNAVAILABLE
-                        location.isLocationManagerAvailable() && !location.isLocationEnabled() -> LOCATION_DISABLED_MESSAGE
-                        location.isLocationManagerAvailable() -> LOCATION_FIX_UNAVAILABLE_MESSAGE
-                        else -> NEARBY_ATTRACTIONS_UNAVAILABLE
-                    }
-                    return Answer(message, Source.LOCAL)
-                }
+
                 // Phase 6A: One-time current-location resolution -> destinations-nearby.php
-                val nearbyResult = remote.askNearby(trimmed, lat, lon)
+                val nearbyResult = remote.askNearby(
+                    question = effectiveQuestion,
+                    userLat = lat,
+                    userLon = lon,
+                    category = categoryFilter,
+                    excludeId = excludeId,
+                    originName = originName
+                )
                 if (nearbyResult != null && nearbyResult.answer.isNotBlank()) {
                     return Answer(nearbyResult.answer, Source.BACKEND)
                 }
@@ -176,7 +211,7 @@ class AnswerRepository(
                     val candidate = QueryProcessor.extractCandidateTarget(effectiveQuestion)
                     val targetDisplay = if (!candidate.isNullOrBlank()) candidate else effectiveQuestion
                     return Answer(
-                        "I could not find a verified Chennai destination matching '$targetDisplay'.",
+                        outOfScopeMessage(targetDisplay),
                         Source.LOCAL
                     )
                 }
@@ -213,6 +248,45 @@ class AnswerRepository(
             else -> { /* Proceed to backend / knowledge query routing */ }
         }
 
+        // Fix G: Clarification handling for vague/incomplete queries without context
+        val lowerQuestion = effectiveQuestion.lowercase(Locale.ROOT).trim()
+
+        // Vague destination discovery: "where should i go", "where should i visit", "where to go"
+        if ((lowerQuestion == "where should i go" || lowerQuestion == "where should i go?" ||
+             lowerQuestion == "where should i visit" || lowerQuestion == "where should i visit?" ||
+             lowerQuestion == "where to go" || lowerQuestion == "where to go?" ||
+             lowerQuestion == "suggest places") &&
+            local.resolveDestination(effectiveQuestion) == null
+        ) {
+            return Answer(
+                "What kind of place are you looking for—beaches, temples, museums, shopping, or something else?",
+                Source.LOCAL
+            )
+        }
+
+        // Vague activity planning: "what can i do", "things to do" without destination context
+        if ((lowerQuestion == "what can i do" || lowerQuestion == "what can i do?" || lowerQuestion == "things to do") &&
+            local.resolveDestination(effectiveQuestion) == null &&
+            QueryProcessor.lastResolvedDestination == null
+        ) {
+            return Answer(
+                "Which place are you asking about?",
+                Source.LOCAL
+            )
+        }
+
+        // Vague distance question: "how far is it", "how far is it?" without destination context
+        if ((lowerQuestion == "how far is it" || lowerQuestion == "how far is it?" ||
+             lowerQuestion == "how far is it from me" || lowerQuestion == "how far is it from me?") &&
+            local.resolveDestination(effectiveQuestion) == null &&
+            QueryProcessor.lastResolvedDestination == null
+        ) {
+            return Answer(
+                "Which place would you like to know the distance to?",
+                Source.LOCAL
+            )
+        }
+
         // Priority 5A double safety: prevent named-origin routing from leaking to general knowledge
         val compoundCheck = local.resolveCompoundDestinations(effectiveQuestion)
             ?: QueryProcessor.aliasMatcher?.resolveCompoundDestinations(effectiveQuestion)
@@ -233,6 +307,16 @@ class AnswerRepository(
             }
         }
 
+        // Out-of-Scope Destination Check: if a specific candidate destination is mentioned that is NOT in the verified Chennai database
+        val candidateTarget = QueryProcessor.extractCandidateTarget(effectiveQuestion)
+        if (!candidateTarget.isNullOrBlank()) {
+            val resolved = local.resolveDestination(candidateTarget)
+                ?: QueryProcessor.aliasMatcher?.resolveDestination(candidateTarget)
+            if (resolved == null) {
+                return Answer(outOfScopeMessage(candidateTarget), Source.LOCAL)
+            }
+        }
+
         // 5. DESTINATION, TRAVEL TIPS, BUDGET, SAFETY, AND GENERAL QUERIES
         val userId = try {
             if (Session.isLoggedIn(appContext)) Session.userId(appContext) else 0L
@@ -240,7 +324,7 @@ class AnswerRepository(
             0L
         }
 
-        // Backend answer first when available (query.php connected to verified MySQL destinations/facts + Gemma synthesis)
+        // Backend answer first when available (ask.php connected to verified MySQL destinations/tips + Gemma synthesis)
         val backendResult = remote.ask(effectiveQuestion, userId, conversationHistory = conversationHistory)
         if (backendResult != null) {
             Log.d("AnswerRepository", "Backend returned: topic=${backendResult.topic}, specific=${backendResult.isSpecificTip}, ai=${backendResult.isAiGenerated}")
@@ -262,8 +346,12 @@ class AnswerRepository(
             }
 
             // Check local SQLite as fallback
-            val localTip = withContext(Dispatchers.Default) {
-                local.processQuery(effectiveQuestion)
+            val localTip = try {
+                withContext(Dispatchers.Default) {
+                    local.processQuery(effectiveQuestion)
+                }
+            } catch (_: Exception) {
+                null
             }
             if (localTip != null) {
                 return Answer(localTip.answer, Source.LOCAL)
@@ -287,8 +375,12 @@ class AnswerRepository(
         }
 
         // Local SQLite travel tips database
-        val localTip = withContext(Dispatchers.Default) {
-            local.processQuery(effectiveQuestion)
+        val localTip = try {
+            withContext(Dispatchers.Default) {
+                local.processQuery(effectiveQuestion)
+            }
+        } catch (_: Exception) {
+            null
         }
         if (localTip != null) {
             return Answer(localTip.answer, Source.LOCAL)

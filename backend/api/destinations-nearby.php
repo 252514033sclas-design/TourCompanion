@@ -80,14 +80,13 @@ function resolveDestinationLandmark(string $query, mysqli $conn): ?array {
 
 // Support both GET and POST
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-$rawLat = null;
-$rawLon = null;
-$rawDestId = null;
-$rawDest = null;
-$rawQ = null;
-$rawCategory = null;
-$rawRadius = null;
-$rawLimit = null;
+$lat = null;
+$lon = null;
+$radiusKm = 15.0;
+$limit = 3;
+$categoryFilter = null;
+$excludeId = null;
+$originName = null;
 $question = "What is near me?";
 
 if ($method === 'POST') {
@@ -99,12 +98,15 @@ if ($method === 'POST') {
         if (isset($body['longitude'])) $rawLon = $body['longitude'];
         elseif (isset($body['lon'])) $rawLon = $body['lon'];
 
-        if (isset($body['destination_id'])) $rawDestId = $body['destination_id'];
-        if (isset($body['destination'])) $rawDest = $body['destination'];
-        if (isset($body['category'])) $rawCategory = $body['category'];
-        if (isset($body['radius_km'])) $rawRadius = $body['radius_km'];
-        if (isset($body['limit'])) $rawLimit = $body['limit'];
-        if (isset($body['q'])) $rawQ = $body['q'];
+        if (isset($body['radius_km'])) $radiusKm = (float)$body['radius_km'];
+        if (isset($body['limit'])) $limit = (int)$body['limit'];
+        if (isset($body['category']) && trim((string)$body['category']) !== '') {
+            $categoryFilter = trim((string)$body['category']);
+        }
+        if (isset($body['exclude_id'])) $excludeId = (int)$body['exclude_id'];
+        if (isset($body['origin_name']) && trim((string)$body['origin_name']) !== '') {
+            $originName = trim((string)$body['origin_name']);
+        }
         if (isset($body['question']) && trim((string)$body['question']) !== '') {
             $question = trim((string)$body['question']);
         }
@@ -116,15 +118,16 @@ if ($method === 'POST') {
     if (isset($_GET['lon'])) $rawLon = $_GET['lon'];
     elseif (isset($_GET['longitude'])) $rawLon = $_GET['longitude'];
 
-    if (isset($_GET['destination_id'])) $rawDestId = $_GET['destination_id'];
-    if (isset($_GET['destination'])) $rawDest = $_GET['destination'];
-    if (isset($_GET['category'])) $rawCategory = $_GET['category'];
-    if (isset($_GET['radius_km'])) $rawRadius = $_GET['radius_km'];
-    if (isset($_GET['limit'])) $rawLimit = $_GET['limit'];
-    if (isset($_GET['q'])) $rawQ = $_GET['q'];
-    if (isset($_GET['question']) && trim((string)$_GET['question']) !== '') {
-        $question = trim((string)$_GET['question']);
+    if (isset($_GET['radius_km'])) $radiusKm = (float)$_GET['radius_km'];
+    if (isset($_GET['limit'])) $limit = (int)$_GET['limit'];
+    if (isset($_GET['category']) && trim((string)$_GET['category']) !== '') {
+        $categoryFilter = trim((string)$_GET['category']);
     }
+    if (isset($_GET['exclude_id'])) $excludeId = (int)$_GET['exclude_id'];
+    if (isset($_GET['origin_name']) && trim((string)$_GET['origin_name']) !== '') {
+        $originName = trim((string)$_GET['origin_name']);
+    }
+    if (isset($_GET['q'])) $question = trim((string)$_GET['q']);
 }
 
 // 1. Determine origin: Landmark vs GPS
@@ -223,13 +226,7 @@ if ($isLandmarkRequested) {
     $originLon = $lon;
 }
 
-// 2. Radius and Limit
-$explicitRadius = false;
-$radiusKm = 35.0;
-if ($rawRadius !== null && trim((string)$rawRadius) !== '' && is_numeric($rawRadius)) {
-    $explicitRadius = true;
-    $radiusKm = max(0.5, min(35.0, (float)$rawRadius));
-}
+$limit = max(1, min(10, $limit));
 
 $limit = 3;
 if ($rawLimit !== null && trim((string)$rawLimit) !== '' && is_numeric($rawLimit)) {
@@ -290,25 +287,53 @@ if (!empty($params)) {
 $stmt->execute();
 $result = $stmt->get_result();
 
-$candidates = [];
+$allRows = [];
 while ($row = $result->fetch_assoc()) {
-    $destLat = (float)$row['latitude'];
-    $destLon = (float)$row['longitude'];
-    $dist = haversine_km($originLat, $originLon, $destLat, $destLon);
-
-    $candidates[] = [
-        "id" => (int)$row['id'],
-        "name" => $row['name'],
-        "city" => $row['city'],
-        "category" => $row['category'],
-        "latitude" => $destLat,
-        "longitude" => $destLon,
-        "distance_km" => round($dist, 1),
-        "overview" => $row['overview'],
-        "timings" => $row['timings']
-    ];
+    $destId = (int)$row['id'];
+    // Self-exclusion: skip if ID matches exclude_id
+    if ($excludeId !== null && $destId === $excludeId) {
+        continue;
+    }
+    // Category filter check
+    if ($categoryFilter !== null) {
+        if (mb_stripos($row['category'], $categoryFilter) === false) {
+            continue;
+        }
+    }
+    $allRows[] = $row;
 }
 $stmt->close();
+
+// Dynamic Radius Expansion: try 2km, 5km, 10km, 15km, 25km, 35km until results found
+$radii = [max(0.5, $radiusKm), 5.0, 10.0, 15.0, 25.0, 35.0];
+$nearbyList = [];
+$activeRadius = $radiusKm;
+
+foreach ($radii as $r) {
+    $nearbyList = [];
+    foreach ($allRows as $row) {
+        $destLat = (float)$row['latitude'];
+        $destLon = (float)$row['longitude'];
+        $dist = haversine_km($lat, $lon, $destLat, $destLon);
+        if ($dist <= $r) {
+            $nearbyList[] = [
+                "id" => (int)$row['id'],
+                "name" => $row['name'],
+                "city" => $row['city'],
+                "category" => $row['category'],
+                "latitude" => $destLat,
+                "longitude" => $destLon,
+                "distance_km" => round($dist, 1),
+                "overview" => $row['overview'],
+                "timings" => $row['timings']
+            ];
+        }
+    }
+    if (count($nearbyList) > 0 || $r >= 35.0) {
+        $activeRadius = $r;
+        break;
+    }
+}
 
 // Sort by distance ascending
 usort($candidates, fn($a, $b) => $a['distance_km'] <=> $b['distance_km'] ?: $a['id'] <=> $b['id']);
@@ -344,30 +369,17 @@ foreach ($candidates as $c) {
 $topDestinations = array_slice($filtered, 0, $limit);
 $foundCount = count($topDestinations);
 
-// 6. No destinations found
+// 3. No destinations found within radius
 if ($foundCount === 0) {
-    $catDesc = $categoryParam !== '' ? " in category '" . $categoryParam . "'" : "";
-    $fromDesc = ($originType === 'destination') ? "from " . $originName : "near your current location";
-    $unavailableMsg = "No Chennai tourist attractions{$catDesc} were found {$fromDesc} (searched within " . round($finalRadius) . " km).";
-
+    $originLabel = $originName !== null ? $originName : "your current location";
+    $catLabel = $categoryFilter !== null ? " " . strtolower($categoryFilter) . "s" : " tourist attractions";
+    $unavailableMsg = "No verified Chennai{$catLabel} were found near {$originLabel} (searched within " . round($activeRadius) . " km).";
     echo json_encode([
         "status" => "ok",
         "success" => true,
         "count" => 0,
-        "origin" => [
-            "type" => $originType,
-            "name" => $originName,
-            "destination_id" => $originDestId,
-            "latitude" => $originLat,
-            "longitude" => $originLon
-        ],
-        "user_coords" => [
-            "latitude" => $originLat,
-            "longitude" => $originLon
-        ],
-        "category" => $categoryParam !== '' ? $categoryParam : null,
-        "radius_km" => $finalRadius,
-        "expansion_step_km" => $finalRadius,
+        "user_coords" => ["latitude" => $lat, "longitude" => $lon],
+        "radius_km" => $activeRadius,
         "destinations" => [],
         "results" => [],
         "topic" => "Nearby Attractions",
@@ -377,27 +389,22 @@ if ($foundCount === 0) {
     exit;
 }
 
-// 7. Construct response facts and deterministic answer
+// 4. Construct compact verified facts
 $factLines = [];
 $fallbackLines = [];
+$originLabel = $originName !== null ? $originName : "you";
+
 foreach ($topDestinations as $i => $d) {
     $num = $i + 1;
     $distStr = number_format($d['distance_km'], 1, '.', '');
-    $refText = ($originType === 'destination') ? "from {$originName}" : "from you";
-    $factLines[] = "{$num}. {$d['name']} (about {$distStr} km {$refText}). Category: {$d['category']}. Overview: {$d['overview']}";
-    $fallbackLines[] = "{$d['name']} (about {$distStr} km)";
+    $factLines[] = "{$num}. {$d['name']} (about {$distStr} km from {$originLabel}). Category: {$d['category']}. Overview: {$d['overview']}";
+    $fallbackLines[] = "{$d['name']} is about {$distStr} km away";
 }
 
-$fromPhrase = ($originType === 'destination') ? "to {$originName}" : "to you";
-$catPhrase = $categoryParam !== '' ? strtolower($categoryParam) . " " : "";
-$deterministicAnswer = "The nearest {$catPhrase}attraction {$fromPhrase} is " . $topDestinations[0]['name'] . " (about " . number_format($topDestinations[0]['distance_km'], 1, '.', '') . " km away).";
-if (count($topDestinations) > 1) {
-    $others = [];
-    for ($j = 1; $j < count($topDestinations); $j++) {
-        $others[] = $topDestinations[$j]['name'] . " (" . number_format($topDestinations[$j]['distance_km'], 1, '.', '') . " km)";
-    }
-    $deterministicAnswer .= " Also nearby: " . implode(", ", $others) . ".";
-}
+$verifiedFacts = "Nearest Verified Attractions:\n" . implode("\n", $factLines) .
+    "\n\nINSTRUCTIONS: State the nearest attraction and its verified distance in km from {$originLabel}.";
+$deterministicAnswer = "The nearest attraction to {$originLabel} is " . $fallbackLines[0] . "." .
+    (count($fallbackLines) > 1 ? " Also nearby: " . $fallbackLines[1] . "." : "");
 
 // 8. Natural-language synthesis with local Gemma (if available)
 $finalAnswer = $deterministicAnswer;
@@ -422,20 +429,8 @@ echo json_encode([
     "status" => "ok",
     "success" => true,
     "count" => $foundCount,
-    "origin" => [
-        "type" => $originType,
-        "name" => $originName,
-        "destination_id" => $originDestId,
-        "latitude" => $originLat,
-        "longitude" => $originLon
-    ],
-    "user_coords" => [
-        "latitude" => $originLat,
-        "longitude" => $originLon
-    ],
-    "category" => $categoryParam !== '' ? $categoryParam : null,
-    "radius_km" => $finalRadius,
-    "expansion_step_km" => $finalRadius,
+    "user_coords" => ["latitude" => $lat, "longitude" => $lon],
+    "radius_km" => $activeRadius,
     "destinations" => $topDestinations,
     "results" => $topDestinations,
     "topic" => "Nearby Attractions",

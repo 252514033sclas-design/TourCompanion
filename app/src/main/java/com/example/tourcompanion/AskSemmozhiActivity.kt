@@ -52,30 +52,6 @@ class AskSemmozhiActivity : AppCompatActivity() {
             executeQuestionAnswer(question, coords?.first, coords?.second)
         }
 
-    private val microphonePermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
-                startVoiceInput()
-            } else {
-                Toast.makeText(this, R.string.mic_permission_needed, Toast.LENGTH_SHORT).show()
-            }
-        }
-
-    private val voiceResultLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            saathiView.setState(SaathiView.State.IDLE)
-            if (result.resultCode == RESULT_OK) {
-                val spoken = result.data
-                    ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                    ?.firstOrNull()
-
-                if (!spoken.isNullOrBlank()) {
-                    questionInput.setText(spoken)
-                    processQuestion()
-                }
-            }
-        }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -111,43 +87,6 @@ class AskSemmozhiActivity : AppCompatActivity() {
             } else {
                 startVoiceInput()
             }
-        }
-
-        questionInput.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_SEND ||
-                actionId == EditorInfo.IME_ACTION_DONE ||
-                actionId == EditorInfo.IME_ACTION_GO
-            ) {
-                if (askButton.isEnabled) {
-                    processQuestion()
-                }
-                true
-            } else {
-                false
-            }
-        }
-
-        chatMessagesContainer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            scrollToBottom()
-        }
-    }
-
-    private fun startVoiceInput() {
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(
-                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-            )
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
-            putExtra(RecognizerIntent.EXTRA_PROMPT, getString(R.string.voice_prompt))
-        }
-
-        try {
-            saathiView.setState(SaathiView.State.LISTENING)
-            voiceResultLauncher.launch(intent)
-        } catch (e: ActivityNotFoundException) {
-            saathiView.setState(SaathiView.State.IDLE)
-            Toast.makeText(this, R.string.voice_unavailable, Toast.LENGTH_LONG).show()
         }
     }
 

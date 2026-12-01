@@ -56,31 +56,33 @@ class AiAnswerClient(
 
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
-    internal fun buildAskRequestBody(
+    fun buildAskRequestBody(
         question: String,
         userId: Long = 0L,
         userLat: Double? = null,
         userLon: Double? = null,
         conversationHistory: List<ConversationMessage> = emptyList()
-    ): JSONObject = JSONObject().apply {
-        put("question", question.trim())
-        if (userId > 0L) {
-            put("user_id", userId)
-        }
-        if (userLat != null && userLon != null) {
-            put("latitude", userLat)
-            put("longitude", userLon)
-        }
-        val historyArray = JSONArray()
-        for (msg in conversationHistory) {
-            historyArray.put(
-                JSONObject().apply {
-                    put("role", if (msg.role == ChatRole.USER) "user" else "assistant")
+    ): JSONObject {
+        val trimmed = question.trim()
+        return JSONObject().apply {
+            put("question", trimmed)
+            if (userId > 0L) {
+                put("user_id", userId)
+            }
+            if (userLat != null && userLon != null) {
+                put("latitude", userLat)
+                put("longitude", userLon)
+            }
+            val array = JSONArray()
+            for (msg in conversationHistory) {
+                array.put(JSONObject().apply {
+                    put("role", msg.role.name.lowercase())
                     put("text", msg.text)
-                }
-            )
+                    put("content", msg.text)
+                })
+            }
+            put("conversation_history", array)
         }
-        put("conversation_history", historyArray)
     }
 
     suspend fun ask(
@@ -96,13 +98,7 @@ class AiAnswerClient(
         if (trimmed.isEmpty()) return@withContext null
 
         try {
-            val bodyJson = buildAskRequestBody(
-                question = trimmed,
-                userId = userId,
-                userLat = userLat,
-                userLon = userLon,
-                conversationHistory = conversationHistory
-            )
+            val bodyJson = buildAskRequestBody(trimmed, userId, userLat, userLon, conversationHistory)
 
             Log.d("AiAnswerClient", "ASK: sending question '$trimmed' (user_id=$userId) to $endpoint")
 
@@ -172,7 +168,10 @@ class AiAnswerClient(
         question: String,
         userLat: Double,
         userLon: Double,
-        radiusKm: Double = 15.0
+        radiusKm: Double = 15.0,
+        category: String? = null,
+        excludeId: Int? = null,
+        originName: String? = null
     ): BackendAnswer? = withContext(Dispatchers.IO) {
         val trimmed = question.trim()
         if (trimmed.isEmpty()) return@withContext null
@@ -183,6 +182,9 @@ class AiAnswerClient(
                 put("latitude", userLat)
                 put("longitude", userLon)
                 put("radius_km", radiusKm)
+                if (!category.isNullOrBlank()) put("category", category)
+                if (excludeId != null) put("exclude_id", excludeId)
+                if (!originName.isNullOrBlank()) put("origin_name", originName)
             }
 
             Log.d("AiAnswerClient", "ASK_NEARBY: sending '$trimmed' ($userLat, $userLon) to $nearbyEndpoint")

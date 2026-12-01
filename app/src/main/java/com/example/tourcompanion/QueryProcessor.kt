@@ -224,6 +224,39 @@ class QueryProcessor(context: Context) {
             listOf("valluvar kottam", "valluvar", "வள்ளுவர் கோட்டம்", "வள்ளுவர்", "वल्लुवर कोट्टम", "वल्लुवर")
         )
 
+        fun extractCategoryFilter(question: String): String? {
+            val lower = question.lowercase(Locale.ROOT)
+            return when {
+                lower.contains("mall") || lower.contains("shopping") -> "Shopping Mall"
+                lower.contains("temple") || lower.contains("kovil") || lower.contains("koil") -> "Temple"
+                lower.contains("museum") || lower.contains("art gallery") -> "Museum"
+                lower.contains("beach") -> "Beach"
+                lower.contains("park") || lower.contains("zoo") || lower.contains("garden") || lower.contains("nature") -> "Nature"
+                lower.contains("monument") || lower.contains("fort") || lower.contains("heritage") -> "Heritage"
+                else -> null
+            }
+        }
+
+        fun getDestinationCoordinates(canonicalName: String): Pair<Double, Double>? {
+            val name = canonicalName.lowercase(Locale.ROOT)
+            return when {
+                name.contains("marina") -> Pair(13.0499, 80.2824)
+                name.contains("kapaleeshwarar") || name.contains("mylapore") -> Pair(13.0335, 80.2699)
+                name.contains("valluvar") -> Pair(13.0587, 80.2415)
+                name.contains("museum") || name.contains("egmore") -> Pair(13.0694, 80.2562)
+                name.contains("besant") || name.contains("elliot") -> Pair(12.9984, 80.2721)
+                name.contains("fort") || name.contains("george") -> Pair(13.0795, 80.2872)
+                name.contains("vandalur") || name.contains("zoo") -> Pair(12.8794, 80.0818)
+                name.contains("phoenix") -> Pair(12.9918, 80.2170)
+                name.contains("vijaya") -> Pair(13.0504, 80.2096)
+                name.contains("central") -> Pair(13.0827, 80.2757)
+                name.contains("poonamallee") -> Pair(13.0489, 80.0934)
+                name.contains("broadway") -> Pair(13.0876, 80.2838)
+                name.contains("cmbt") || name.contains("koyambedu") -> Pair(13.0683, 80.1913)
+                else -> null
+            }
+        }
+
         private const val TAG = "QueryProcessor"
 
         @Volatile
@@ -515,15 +548,20 @@ class QueryProcessor(context: Context) {
         }
 
         fun cleanPlaceName(raw: String): String? {
-            val cleaned = raw.trim()
+            var cleaned = raw.trim()
+                .trim('?', '.', '!', ',', ' ')
                 .replace(Regex("^(?:the|a|an)\\s+", RegexOption.IGNORE_CASE), "")
                 .replace(Regex("^(?:get|go|reach|travel)\\s+(?:to\\s+)?", RegexOption.IGNORE_CASE), "")
                 .replace(Regex("\\b(?:by\\s+bus|by\\s+metro|by\\s+train|by\\s+transit|by\\s+subway)\\b", RegexOption.IGNORE_CASE), "")
                 .replace(Regex("\\s+(?:suggest\\s+(?:the\\s+|a\\s+)?route|suggest\\s+route|from\\s+me|from\\s+here|please)\\b.*$", RegexOption.IGNORE_CASE), "")
                 .replace(Regex("\\b(?:bus(?!\\s+(?:stand|terminus|stop|depot|station))|route)\\b", RegexOption.IGNORE_CASE), "")
                 .replace(Regex("\\s+ku$", RegexOption.IGNORE_CASE), "")
-                .replace(Regex("\\s+"), " ")
-                .trim('?', '.', '!', ',', ' ')
+                .trim()
+
+            if (cleaned.equals("broad way", ignoreCase = true)) {
+                cleaned = "Broadway"
+            }
+
             if (cleaned.isBlank() ||
                 cleaned.equals("there", ignoreCase = true) ||
                 cleaned.equals("here", ignoreCase = true) ||
@@ -576,7 +614,7 @@ class QueryProcessor(context: Context) {
 
             // 4. "how to get/go/reach to <target>" or "want to go/reach/get to <target>"
             val toMatch = Regex(
-                "\\b(?:how\\s+(?:do\\s+i|can\\s+i|to)\\s+)?(?:want\\s+to\\s+)?(?:go|reach|get|travel)\\s+to\\s+([^?.,!]+)",
+                "\\b(?:how\\s+(?:do\\s+i|can\\s+i|to)\\s+)?(?:want\\s+to\\s+)?(?:go|reach|get|travel|trip)\\s+to\\s+([^?.,!]+)",
                 RegexOption.IGNORE_CASE
             ).find(trimmed)
             if (toMatch != null) {
@@ -585,14 +623,23 @@ class QueryProcessor(context: Context) {
 
             // 5. "directions/route/distance/way to <target>"
             val dirMatch = Regex(
-                "\\b(?:directions|route|distance|way|navigate)\\s+to\\s+([^?.,!]+)",
+                "\\b(?:directions|route|distance|way|navigate|trip)\\s+to\\s+([^?.,!]+)",
                 RegexOption.IGNORE_CASE
             ).find(trimmed)
             if (dirMatch != null) {
                 cleanPlaceName(dirMatch.groupValues[1])?.let { return it }
             }
 
-            // 6. "to go to <target>"
+            // 6. "tell me about <target>" / "info on <target>"
+            val tellMeMatch = Regex(
+                "\\b(?:tell\\s+me\\s+about|info\\s+on|details\\s+for|about)\\s+([^?.,!]+)",
+                RegexOption.IGNORE_CASE
+            ).find(trimmed)
+            if (tellMeMatch != null) {
+                cleanPlaceName(tellMeMatch.groupValues[1])?.let { return it }
+            }
+
+            // 7. "to go to <target>"
             val toGoMatch = Regex(
                 "\\bto\\s+(?:go|reach|get|travel)\\s+to\\s+([^?.,!]+)",
                 RegexOption.IGNORE_CASE
@@ -902,7 +949,7 @@ class QueryProcessor(context: Context) {
 
         // ---- Destination discovery signals -------------------------
         private val DISCOVERY_EN = listOf(
-            "places to visit", "places to see", "tourist attractions", "places in chennai",
+            "places to visit", "tourist attractions", "places in chennai",
             "what to see", "suggest places", "where should i go", "where can i go",
             "top places", "best places", "tourist spots", "must visit",
             "sightseeing", "what places", "which places", "good places",
@@ -1167,23 +1214,19 @@ class QueryProcessor(context: Context) {
             }
 
             // ----------------------------------------------------------
-            // 4. DISTANCE_DIRECTIONS (check before destination lookup)
-            //    "how far", "how do i get", "how to get", "how to reach", "directions to"
-            //    These modify a destination query but are directional, not descriptive.
+            // 4. NEARBY_ATTRACTIONS (check before directions so "what is near X" is NEARBY)
             // ----------------------------------------------------------
-            val hasDirectionSignal =
-                DIRECTIONS_EN.any { lower.contains(it) } ||
-                DIRECTIONS_HI.any { lower.contains(it) } ||
-                DIRECTIONS_TA.any { lower.contains(it) } ||
-                DIRECTIONS_TANGLISH.any { lower.contains(it) } ||
-                DIRECTIONS_TANGLISH_REGEX.containsMatchIn(lower) ||
-                (Regex("\\bfrom\\s+.+\\s+to\\b", RegexOption.IGNORE_CASE).containsMatchIn(lower) &&
-                 isDestinationQuery(effectiveQuestion)) ||
-                Regex("\\b(?:from|at)\\s+.+\\s+(?:and\\s+)?(?:i\\s+)?(?:want\\s+to\\s+)?(?:go|reach|get|travel)\\s+to\\b", RegexOption.IGNORE_CASE).containsMatchIn(lower)
-            if (hasDirectionSignal) {
+            val hasTransportNoun = TRANSPORT_MODES.any { lower.contains(it) }
+            if (hasNearbySignal && !hasTransportNoun) {
+                val candidateLandmark = extractCandidateTarget(effectiveQuestion)
+                val resolvedLandmark = if (!candidateLandmark.isNullOrBlank()) {
+                    resolveDestination(candidateLandmark) ?: aliasMatcher?.resolveDestination(candidateLandmark)
+                } else null
+
+                val reqLocation = resolvedLandmark == null
                 return TravelIntentResult(
-                    intent = TravelIntent.DISTANCE_DIRECTIONS,
-                    requiresLocation = true,
+                    intent = TravelIntent.NEARBY_ATTRACTIONS,
+                    requiresLocation = reqLocation,
                     requiresDestinationData = true
                 )
             }
@@ -1204,13 +1247,22 @@ class QueryProcessor(context: Context) {
             }
 
             // ----------------------------------------------------------
-            // 6. NEARBY_ATTRACTIONS (non-transport — no transport noun)
-            //    requiresLocation=true (classify only, no GPS activation)
+            // 6. DISTANCE_DIRECTIONS (check before destination lookup)
+            //    "how far", "how do i get", "how to get", "how to reach", "directions to"
+            //    These modify a destination query but are directional, not descriptive.
             // ----------------------------------------------------------
-            val hasTransportNoun = TRANSPORT_MODES.any { lower.contains(it) }
-            if (hasNearbySignal && !hasTransportNoun) {
+            val hasDirectionSignal =
+                DIRECTIONS_EN.any { lower.contains(it) } ||
+                DIRECTIONS_HI.any { lower.contains(it) } ||
+                DIRECTIONS_TA.any { lower.contains(it) } ||
+                DIRECTIONS_TANGLISH.any { lower.contains(it) } ||
+                DIRECTIONS_TANGLISH_REGEX.containsMatchIn(lower) ||
+                (Regex("\\bfrom\\s+.+\\s+to\\b", RegexOption.IGNORE_CASE).containsMatchIn(lower) &&
+                 isDestinationQuery(effectiveQuestion)) ||
+                Regex("\\b(?:from|at)\\s+.+\\s+(?:and\\s+)?(?:i\\s+)?(?:want\\s+to\\s+)?(?:go|reach|get|travel)\\s+to\\b", RegexOption.IGNORE_CASE).containsMatchIn(lower)
+            if (hasDirectionSignal) {
                 return TravelIntentResult(
-                    intent = TravelIntent.NEARBY_ATTRACTIONS,
+                    intent = TravelIntent.DISTANCE_DIRECTIONS,
                     requiresLocation = true,
                     requiresDestinationData = true
                 )
@@ -1399,430 +1451,23 @@ class QueryProcessor(context: Context) {
                 }
 
                 TransportSubIntent.TRANSPORT_ROUTE_SEARCH -> {
+                    // Fix G: Clarification for missing transport query parameters
+                    if (intent.target.isNullOrBlank() && intent.origin.isNullOrBlank() && intent.destination.isNullOrBlank()) {
+                        return if (intent.mode.equals("subway", ignoreCase = true) || intent.mode.equals("metro", ignoreCase = true)) {
+                            "Where would you like to go by metro?"
+                        } else {
+                            "Sure. Where are you travelling from, and where do you want to go?"
+                        }
+                    }
+
+                    // Fix G: Clarification for origin-only transport query
+                    if (intent.target.isNullOrBlank() && !intent.origin.isNullOrBlank() && intent.destination.isNullOrBlank()) {
+                        return "Where would you like to go?"
+                    }
+
                     val query = intent.target ?: intent.origin ?: intent.destination ?: ""
-                    if (query.isBlank() && intent.mode.isNullOrBlank()) {
-                        return "Based on the available Chennai transport data, please specify a route number or name to search (e.g. 5C, 21G, or Blue Line)."
-                    }
-                    val searchQuery = if (!intent.target.isNullOrBlank()) intent.target else null
-                    val originParam = normalizeTransitPlace(intent.origin)
-                    val destParam = normalizeTransitPlace(intent.destination)
-
-                    val hasOrigin = !intent.origin.isNullOrBlank()
-                    val hasDestination = !intent.destination.isNullOrBlank()
-
-                    // PRIORITY 1: Explicit origin provided by user (Zero GPS requested)
-                    if (hasOrigin) {
-                        // 1a. Try primary routing engine directly between origin and destination
-                        val directRes = repository.searchRoutes(
-                            query = searchQuery,
-                            mode = intent.mode,
-                            origin = originParam,
-                            destination = destParam
-                        )
-                        when (directRes) {
-                            is TransportResult.Success -> {
-                                if (directRes.data.isNotEmpty()) {
-                                    return formatStandardRouteResults(directRes.data, intent, query)
-                                }
-                            }
-                            is TransportResult.NetworkUnavailable -> {
-                                return "I can't access the transport database right now. Please check your network connection."
-                            }
-                            is TransportResult.ServerError -> {
-                                return "The transport database encountered an error (${directRes.code}). Please try again later."
-                            }
-                            else -> { /* empty or notice */ }
-                        }
-
-                        // 1b. If direct search returned empty, check if destination resolves via destination-transport
-                        if (hasDestination) {
-                            val destTransportRes = repository.getDestinationTransport(destination = intent.destination!!)
-                            if (destTransportRes is TransportResult.Success) {
-                                val destInfo = destTransportRes.data
-                                val origin = intent.origin!!
-
-                                // If subway requested
-                                if (intent.mode.equals("subway", ignoreCase = true) || intent.mode.equals("metro", ignoreCase = true)) {
-                                    if (destInfo.metroStations.isEmpty()) {
-                                        return "There is no direct metro station near ${destInfo.destinationName}."
-                                    }
-                                    var firstExplicitTransfer: Pair<TransferJourney, NearbyStopSummary>? = null
-                                    for (metroStation in destInfo.metroStations) {
-                                        val metroRes = repository.searchRoutes(mode = "subway", origin = origin, destination = metroStation.stopName)
-                                        if (metroRes is TransportResult.Success && metroRes.data.isNotEmpty()) {
-                                            val r = metroRes.data.first()
-                                            if (r.transferJourney != null) {
-                                                if (firstExplicitTransfer == null) {
-                                                    firstExplicitTransfer = Pair(r.transferJourney, metroStation)
-                                                }
-                                            } else {
-                                                return formatMetroResponse(
-                                                    route = r,
-                                                    boardStop = origin,
-                                                    alightStop = metroStation.stopName,
-                                                    destStopDistanceM = metroStation.distanceM,
-                                                    destName = destInfo.destinationName
-                                                )
-                                            }
-                                        }
-                                    }
-                                    if (firstExplicitTransfer != null) {
-                                        return formatMetroTransferResponse(
-                                            journey = firstExplicitTransfer.first,
-                                            destStopDistanceM = firstExplicitTransfer.second.distanceM,
-                                            destName = destInfo.destinationName
-                                        )
-                                    }
-                                    return "I couldn't find a verified metro route from '$origin' to ${destInfo.destinationName}."
-                                }
-
-                                // If bus requested
-                                if (intent.mode.equals("bus", ignoreCase = true)) {
-                                    var firstTransfer: Pair<TransferJourney, NearbyStopSummary>? = null
-                                    for (busStop in destInfo.busStops.take(4)) {
-                                        val busRes = repository.searchRoutes(mode = "bus", origin = origin, destination = busStop.stopName)
-                                        if (busRes is TransportResult.Success && busRes.data.isNotEmpty()) {
-                                            val r = busRes.data.first()
-                                            if (r.transferJourney != null) {
-                                                if (firstTransfer == null) {
-                                                    firstTransfer = Pair(r.transferJourney, busStop)
-                                                }
-                                            } else {
-                                                return formatDirectBusResponse(
-                                                    route = r,
-                                                    boardStop = origin,
-                                                    alightStop = busStop.stopName,
-                                                    destStopDistanceM = busStop.distanceM,
-                                                    destName = destInfo.destinationName
-                                                )
-                                            }
-                                        }
-                                    }
-                                    if (firstTransfer != null) {
-                                        return formatTransferBusResponse(
-                                            journey = firstTransfer.first,
-                                            destStopDistanceM = firstTransfer.second.distanceM,
-                                            destName = destInfo.destinationName
-                                        )
-                                    }
-                                    return "Based on the available Chennai transport data, no routes matching '$origin' to ${destInfo.destinationName} were found."
-                                }
-
-                                // General mode (mode == null): evaluate both BUS and METRO
-                                var busOption: String? = null
-                                var firstGeneralTransfer: Pair<TransferJourney, NearbyStopSummary>? = null
-                                for (busStop in destInfo.busStops.take(4)) {
-                                    val busRes = repository.searchRoutes(origin = origin, destination = busStop.stopName)
-                                    if (busRes is TransportResult.Success && busRes.data.isNotEmpty()) {
-                                        val directRoute = busRes.data.firstOrNull { it.transferJourney == null }
-                                        if (directRoute != null) {
-                                            busOption = formatDirectBusResponse(
-                                                route = directRoute,
-                                                boardStop = origin,
-                                                alightStop = busStop.stopName,
-                                                destStopDistanceM = busStop.distanceM,
-                                                destName = destInfo.destinationName
-                                            )
-                                            break
-                                        } else if (firstGeneralTransfer == null && busRes.data.first().transferJourney != null) {
-                                            firstGeneralTransfer = Pair(busRes.data.first().transferJourney!!, busStop)
-                                        }
-                                    }
-                                }
-                                if (busOption == null && firstGeneralTransfer != null) {
-                                    busOption = formatTransferBusResponse(
-                                        journey = firstGeneralTransfer.first,
-                                        destStopDistanceM = firstGeneralTransfer.second.distanceM,
-                                        destName = destInfo.destinationName
-                                    )
-                                }
-
-                                var metroOption: String? = null
-                                if (destInfo.metroStations.isNotEmpty()) {
-                                    var firstMetroTransfer: Pair<TransferJourney, NearbyStopSummary>? = null
-                                    for (metroStation in destInfo.metroStations) {
-                                        val metroRes = repository.searchRoutes(mode = "subway", origin = origin, destination = metroStation.stopName)
-                                        if (metroRes is TransportResult.Success && metroRes.data.isNotEmpty()) {
-                                            val directRoute = metroRes.data.firstOrNull { it.transferJourney == null }
-                                            if (directRoute != null) {
-                                                metroOption = formatMetroResponse(
-                                                    route = directRoute,
-                                                    boardStop = origin,
-                                                    alightStop = metroStation.stopName,
-                                                    destStopDistanceM = metroStation.distanceM,
-                                                    destName = destInfo.destinationName
-                                                )
-                                                break
-                                            } else if (firstMetroTransfer == null && metroRes.data.first().transferJourney != null) {
-                                                firstMetroTransfer = Pair(metroRes.data.first().transferJourney!!, metroStation)
-                                            }
-                                        }
-                                    }
-                                    if (metroOption == null && firstMetroTransfer != null) {
-                                        metroOption = formatMetroTransferResponse(
-                                            journey = firstMetroTransfer.first,
-                                            destStopDistanceM = firstMetroTransfer.second.distanceM,
-                                            destName = destInfo.destinationName
-                                        )
-                                    }
-                                }
-
-                                return when {
-                                    busOption != null && metroOption != null -> {
-                                        "You have verified transport options:\n\n" +
-                                            "BUS:\n$busOption\n\n" +
-                                            "METRO:\n$metroOption"
-                                    }
-                                    busOption != null -> {
-                                        "You have a verified bus option:\n\n$busOption"
-                                    }
-                                    metroOption != null -> {
-                                        "You have a verified metro option:\n\n$metroOption"
-                                    }
-                                    else -> {
-                                        "Based on the available Chennai transport data, no routes matching '$origin' to ${destInfo.destinationName} were found."
-                                    }
-                                }
-                            }
-                        }
-
-                        val targetName = when {
-                            !intent.target.isNullOrBlank() -> "'$query'"
-                            !intent.origin.isNullOrBlank() && !intent.destination.isNullOrBlank() -> "'${intent.origin}' to '${intent.destination}'"
-                            !intent.origin.isNullOrBlank() -> "'${intent.origin}'"
-                            !intent.destination.isNullOrBlank() -> "'${intent.destination}'"
-                            else -> "'$query'"
-                        }
-                        return "Based on the available Chennai transport data, no routes matching $targetName were found."
-                    }
-
-                    // PRIORITY 2: Fresh GPS origin (hasOrigin == false && hasDestination == true)
-                    if (hasDestination) {
-                        if (userLat != null && userLon != null && AppLocationManager.isValidCoordinate(userLat, userLon)) {
-                            val nearbyRes = repository.getNearbyStops(userLat, userLon, radiusKm = 2.5)
-                            when (nearbyRes) {
-                                is TransportResult.NetworkUnavailable -> {
-                                    return "I can't access the transport database right now. Please check your network connection."
-                                }
-                                is TransportResult.ServerError -> {
-                                    return "The transport database encountered an error (${nearbyRes.code}). Please try again later."
-                                }
-                                is TransportResult.Success -> {
-                                    val nearbyStops = nearbyRes.data
-                                    if (nearbyStops.isEmpty()) {
-                                        return "Based on your current location, no verified public transport stops were found within 2.5 km."
-                                    }
-
-                                    val destTransportRes = repository.getDestinationTransport(destination = intent.destination!!)
-                                    if (destTransportRes !is TransportResult.Success) {
-                                        return "No verified public transport route was found from your current nearby stop to ${intent.destination}."
-                                    }
-                                    val destInfo = destTransportRes.data
-
-                                    val userBus = nearbyStops.firstOrNull { it.agency?.agencyId != "CMRL" }
-                                    val userMetro = nearbyStops.firstOrNull { it.agency?.agencyId == "CMRL" }
-
-                                    val userBusDistM = userBus?.let { (it.distanceKm * 1000).toInt() }
-                                    val userMetroDistM = userMetro?.let { (it.distanceKm * 1000).toInt() }
-
-                                    // Subcase 2a: Subway / Metro requested
-                                    if (intent.mode.equals("subway", ignoreCase = true) || intent.mode.equals("metro", ignoreCase = true)) {
-                                        if (destInfo.metroStations.isEmpty()) {
-                                            return "There is no direct metro station near ${destInfo.destinationName}."
-                                        }
-                                        var userMetroStation = userMetro
-                                        var userMetroDistM = userMetro?.let { (it.distanceKm * 1000).toInt() }
-                                        if (userMetroStation == null) {
-                                            val metroNearbyRes = repository.getNearbyStops(userLat, userLon, radiusKm = 25.0, mode = "subway")
-                                            if (metroNearbyRes is TransportResult.Success) {
-                                                userMetroStation = metroNearbyRes.data.firstOrNull()
-                                                userMetroDistM = userMetroStation?.let { (it.distanceKm * 1000).toInt() }
-                                            }
-                                        }
-                                        if (userMetroStation == null) {
-                                            return "I couldn't find a verified metro station near your current location."
-                                        }
-                                        val originMsg = "Your nearest verified metro station is ${userMetroStation.stopName} (approximately $userMetroDistM m away)."
-
-                                        var firstTransfer: Pair<TransferJourney, NearbyStopSummary>? = null
-                                        for (metroStation in destInfo.metroStations) {
-                                            val metroRes = repository.searchRoutes(mode = "subway", origin = userMetroStation.stopName, destination = metroStation.stopName)
-                                            if (metroRes is TransportResult.Success && metroRes.data.isNotEmpty()) {
-                                                val r = metroRes.data.first()
-                                                if (r.transferJourney != null) {
-                                                    if (firstTransfer == null) {
-                                                        firstTransfer = Pair(r.transferJourney, metroStation)
-                                                    }
-                                                } else {
-                                                    return formatMetroResponse(
-                                                        route = r,
-                                                        boardStop = userMetroStation.stopName,
-                                                        alightStop = metroStation.stopName,
-                                                        originPrefix = originMsg,
-                                                        destStopDistanceM = metroStation.distanceM,
-                                                        destName = destInfo.destinationName
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        if (firstTransfer != null) {
-                                            return formatMetroTransferResponse(
-                                                journey = firstTransfer.first,
-                                                originPrefix = originMsg,
-                                                destStopDistanceM = firstTransfer.second.distanceM,
-                                                destName = destInfo.destinationName
-                                            )
-                                        }
-                                        return "I couldn't find a verified metro route from your nearest station (${userMetroStation.stopName}) to ${destInfo.destinationName}."
-                                    }
-
-                                    // Subcase 2b: Bus requested
-                                    if (intent.mode.equals("bus", ignoreCase = true)) {
-                                        if (userBus == null) {
-                                            return "No verified bus stop was found near your current location within 2.5 km."
-                                        }
-                                        val originMsg = "Your nearest verified bus stop is ${userBus.stopName} (approximately $userBusDistM m away)."
-                                        for (busStop in destInfo.busStops.take(4)) {
-                                            val busRes = repository.searchRoutes(mode = "bus", origin = userBus.stopName, destination = busStop.stopName)
-                                            if (busRes is TransportResult.Success && busRes.data.isNotEmpty()) {
-                                                val r = busRes.data.first()
-                                                return if (r.transferJourney != null) {
-                                                    formatTransferBusResponse(
-                                                        journey = r.transferJourney,
-                                                        originPrefix = originMsg,
-                                                        destStopDistanceM = busStop.distanceM,
-                                                        destName = destInfo.destinationName
-                                                    )
-                                                } else {
-                                                    formatDirectBusResponse(
-                                                        route = r,
-                                                        originPrefix = originMsg,
-                                                        destStopDistanceM = busStop.distanceM,
-                                                        destName = destInfo.destinationName
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        return "No verified bus route was found from your nearest stop (${userBus.stopName}) to ${destInfo.destinationName}."
-                                    }
-
-                                    // Subcase 2c: General transit mode (mode == null): evaluate both BUS and METRO
-                                    // 1. Evaluate candidate BUS route
-                                    var busOption: String? = null
-                                    if (userBus != null) {
-                                        val originMsg = "Your nearest verified bus stop is ${userBus.stopName} (approximately $userBusDistM m away)."
-                                        var firstGpsTransfer: Pair<TransferJourney, NearbyStopSummary>? = null
-                                        for (busStop in destInfo.busStops.take(4)) {
-                                            val busRes = repository.searchRoutes(origin = userBus.stopName, destination = busStop.stopName)
-                                            if (busRes is TransportResult.Success && busRes.data.isNotEmpty()) {
-                                                val directRoute = busRes.data.firstOrNull { it.transferJourney == null }
-                                                if (directRoute != null) {
-                                                    busOption = formatDirectBusResponse(
-                                                        route = directRoute,
-                                                        boardStop = userBus.stopName,
-                                                        alightStop = busStop.stopName,
-                                                        originPrefix = originMsg,
-                                                        destStopDistanceM = busStop.distanceM,
-                                                        destName = destInfo.destinationName
-                                                    )
-                                                    break
-                                                } else if (firstGpsTransfer == null && busRes.data.first().transferJourney != null) {
-                                                    firstGpsTransfer = Pair(busRes.data.first().transferJourney!!, busStop)
-                                                }
-                                            }
-                                        }
-                                        if (busOption == null && firstGpsTransfer != null) {
-                                            busOption = formatTransferBusResponse(
-                                                journey = firstGpsTransfer.first,
-                                                originPrefix = originMsg,
-                                                destStopDistanceM = firstGpsTransfer.second.distanceM,
-                                                destName = destInfo.destinationName
-                                            )
-                                        }
-                                    }
-
-                                    // 2. Evaluate candidate METRO route
-                                    var metroOption: String? = null
-                                    if (destInfo.metroStations.isNotEmpty()) {
-                                        var userMetroStation = userMetro
-                                        var userMetroDistMVal = userMetroDistM
-                                        if (userMetroStation == null) {
-                                            val metroNearbyRes = repository.getNearbyStops(userLat, userLon, radiusKm = 25.0, mode = "subway")
-                                            if (metroNearbyRes is TransportResult.Success) {
-                                                userMetroStation = metroNearbyRes.data.firstOrNull()
-                                                userMetroDistMVal = userMetroStation?.let { (it.distanceKm * 1000).toInt() }
-                                            }
-                                        }
-
-                                        if (userMetroStation != null) {
-                                            val originMsg = "Your nearest verified metro station is ${userMetroStation.stopName} (approximately $userMetroDistMVal m away)."
-                                            var firstMetroTransfer: Pair<TransferJourney, NearbyStopSummary>? = null
-                                            for (metroStation in destInfo.metroStations) {
-                                                val metroRes = repository.searchRoutes(mode = "subway", origin = userMetroStation.stopName, destination = metroStation.stopName)
-                                                if (metroRes is TransportResult.Success && metroRes.data.isNotEmpty()) {
-                                                    val directRoute = metroRes.data.firstOrNull { it.transferJourney == null }
-                                                    if (directRoute != null) {
-                                                        metroOption = formatMetroResponse(
-                                                            route = directRoute,
-                                                            boardStop = userMetroStation.stopName,
-                                                            alightStop = metroStation.stopName,
-                                                            originPrefix = originMsg,
-                                                            destStopDistanceM = metroStation.distanceM,
-                                                            destName = destInfo.destinationName
-                                                        )
-                                                        break
-                                                    } else if (firstMetroTransfer == null && metroRes.data.first().transferJourney != null) {
-                                                        firstMetroTransfer = Pair(metroRes.data.first().transferJourney!!, metroStation)
-                                                    }
-                                                }
-                                            }
-                                            if (metroOption == null && firstMetroTransfer != null) {
-                                                metroOption = formatMetroTransferResponse(
-                                                    journey = firstMetroTransfer.first,
-                                                    originPrefix = originMsg,
-                                                    destStopDistanceM = firstMetroTransfer.second.distanceM,
-                                                    destName = destInfo.destinationName
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    // 3. Combine verified options
-                                    return when {
-                                        busOption != null && metroOption != null -> {
-                                            "You have verified transport options:\n\n" +
-                                                "BUS:\n$busOption\n\n" +
-                                                "METRO:\n$metroOption"
-                                        }
-                                        busOption != null -> {
-                                            "You have a verified bus option:\n\n$busOption"
-                                        }
-                                        metroOption != null -> {
-                                            "You have a verified metro option:\n\n$metroOption"
-                                        }
-                                        else -> {
-                                            "I couldn't find a verified bus or metro route for this destination from your current location."
-                                        }
-                                    }
-                                }
-                                else -> {
-                                    return "Based on your current location, no verified public transport stops were found within 2.5 km."
-                                }
-                            }
-                        }
-
-                        // PRIORITY 3: No location available (GPS denied, disabled, timeout, or invalid coordinates)
-                        return TRANSPORT_LOCATION_REQUIRED_MESSAGE
-                    }
-
-                    // Fallback for queries without origin or destination (e.g. "bus 5C", "routes serving Broadway")
-                    val res = repository.searchRoutes(
-                        query = searchQuery,
-                        mode = intent.mode,
-                        origin = originParam,
-                        destination = destParam
-                    )
-                    when (res) {
+                    val searchQuery = if (query.isNotBlank()) query else null
+                    when (val res = repository.searchRoutes(query = searchQuery, mode = intent.mode)) {
                         is TransportResult.Success -> {
                             if (res.data.isEmpty()) {
                                 val targetName = when {
@@ -1831,7 +1476,82 @@ class QueryProcessor(context: Context) {
                                 }
                                 "Based on the available Chennai transport data, no routes matching $targetName were found."
                             } else {
-                                formatStandardRouteResults(res.data, intent, query)
+                                val firstTransfer = routes.firstOrNull()?.transferJourney
+                                if (firstTransfer != null) {
+                                    val leg1 = firstTransfer.leg1
+                                    val leg2 = firstTransfer.leg2
+                                    val xferStop = firstTransfer.transferStopName.ifBlank { firstTransfer.transferStopId }
+
+                                    val r1Raw = leg1.routeShortName.trim()
+                                    val r1 = if (r1Raw.startsWith("Bus ", ignoreCase = true)) r1Raw.substring(4).trim() else r1Raw
+                                    val leg1RouteName = r1.ifBlank { leg1.routeLongName.ifBlank { leg1.routeId } }
+
+                                    val r2Raw = leg2.routeShortName.trim()
+                                    val r2 = if (r2Raw.startsWith("Bus ", ignoreCase = true)) r2Raw.substring(4).trim() else r2Raw
+                                    val leg2RouteName = r2.ifBlank { leg2.routeLongName.ifBlank { leg2.routeId } }
+
+                                    val b1Stop = leg1.boardStopName.ifBlank { leg1.boardStopId }
+                                    val a1Stop = leg1.alightStopName.ifBlank { leg1.alightStopId }
+                                    val a2Stop = leg2.alightStopName.ifBlank { leg2.alightStopId }
+
+                                    "No direct bus was found. You can take a 2-bus route:\n\n" +
+                                        "1. Board Bus $leg1RouteName at $b1Stop and get down at $a1Stop.\n" +
+                                        "2. At $xferStop, change to Bus $leg2RouteName and get down at $a2Stop."
+                                } else {
+                                    val firstRoute = routes.first()
+                                    val isMetroOrSubway = firstRoute.routeType == 1 ||
+                                        intent.mode.equals("subway", ignoreCase = true) ||
+                                        intent.mode.equals("metro", ignoreCase = true)
+                                    val hasBoardAndAlight = !firstRoute.boardStopName.isNullOrBlank() &&
+                                        !firstRoute.alightStopName.isNullOrBlank()
+
+                                    if (!isMetroOrSubway && firstRoute.routeType == 3 && hasBoardAndAlight) {
+                                        val dirSuffix = when {
+                                            !firstRoute.headsign.isNullOrBlank() -> " toward ${firstRoute.headsign.trim()}"
+                                            firstRoute.routeLongName.contains(Regex("\\s+(?:TO|to)\\s+")) -> {
+                                                val parts = firstRoute.routeLongName.split(Regex("\\s+(?:TO|to)\\s+"))
+                                                if (parts.size == 2 && parts[1].isNotBlank()) " toward ${parts[1].trim()}" else ""
+                                            }
+                                            else -> ""
+                                        }
+                                        val rRaw = firstRoute.routeShortName.trim()
+                                        val rClean = if (rRaw.startsWith("Bus ", ignoreCase = true)) rRaw.substring(4).trim() else rRaw
+                                        val busName = rClean.ifBlank { firstRoute.routeLongName.ifBlank { firstRoute.routeId } }
+                                        val boardStop = firstRoute.boardStopName!!.trim().trimEnd('.')
+                                        val alightStop = firstRoute.alightStopName!!.trim().trimEnd('.')
+
+                                        "You can take Bus $busName$dirSuffix.\n\n" +
+                                            "Board at $boardStop\n" +
+                                            "and get down at $alightStop."
+                                    } else {
+                                        val limit = routes.take(5)
+                                        val routesList = limit.joinToString("\n") { r ->
+                                            val modeStr = when (r.routeType) {
+                                                1 -> "Metro"
+                                                2 -> "Rail"
+                                                3 -> "Bus"
+                                                else -> "Transit"
+                                            }
+                                            val agencyStr = r.agencyName?.let { " - $it" } ?: ""
+                                            "• Route ${r.routeShortName}: ${r.routeLongName} [$modeStr]$agencyStr"
+                                        }
+                                        val moreNote = if (routes.size > 5) {
+                                            "\n(Showing 5 of ${routes.size} variants found in the static schedule database. Note: Schedules and real-time arrivals are not included in this static dataset.)"
+                                        } else {
+                                            "\n(Static route listing from Chennai public transport data. Note: Live tracking and real-time ETAs are not included.)"
+                                        }
+                                        val heading = when {
+                                            !intent.target.isNullOrBlank() -> "matching routes for '$query':"
+                                            !intent.origin.isNullOrBlank() && !intent.destination.isNullOrBlank() ->
+                                                "verified direct routes from ${intent.origin} to ${intent.destination}:"
+                                            !intent.origin.isNullOrBlank() -> "matching routes serving '${intent.origin}':"
+                                            !intent.destination.isNullOrBlank() -> "matching routes serving '${intent.destination}':"
+                                            intent.mode != null -> "matching ${intent.mode} routes:"
+                                            else -> "matching routes for '$query':"
+                                        }
+                                        "Based on the available Chennai transport data, $heading\n$routesList$moreNote"
+                                    }
+                                }
                             }
                         }
                         is TransportResult.Empty -> {
