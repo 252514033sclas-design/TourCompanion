@@ -196,6 +196,11 @@ class QueryProcessor(context: Context) {
 
         private val TRANSPORT_MODES = listOf("bus", "buses", "metro", "subway", "train", "transport", "transit")
 
+        private val NATURAL_TRAVEL_PHRASE_REGEX = Regex(
+            "\\b(?:(?:i\\s+)?want\\s+to\\s+go(?!\\s+to\\b)|(?:i\\s+)?need\\s+to\\s+(?:go|travel)(?:\\s+to)?|(?:i\\s+)?want\\s+to\\s+travel(?:\\s+to)?|(?:i\\s+am|i'm|im)\\s+going(?:\\s+to)?|how\\s+(?:can|do)\\s+i\\s+go(?:\\s+to)?|how\\s+to\\s+go(?:\\s+to)?|take\\s+me\\s+to)\\b",
+            RegexOption.IGNORE_CASE
+        )
+
         private val TRANSIT_ROUTE_CUES = listOf(
             "which transport", "what transport", "which transportation", "what transportation",
             "which bus", "what bus", "which metro", "what metro", "which route", "what route", "which train",
@@ -585,6 +590,15 @@ class QueryProcessor(context: Context) {
                 cleanPlaceName(toMatch.groupValues[1])?.let { return it }
             }
 
+            // 4b. Natural travel phrases without requiring "to" after "go"
+            val travelPhraseMatch = Regex(
+                "\\b(?:(?:i\\s+)?(?:want|need)\\s+to\\s+(?:go|travel)(?:\\s+to)?|(?:i\\s+am|i'm|im)\\s+going(?:\\s+to)?|how\\s+(?:can|do)\\s+i\\s+go(?:\\s+to)?|how\\s+to\\s+go(?:\\s+to)?|take\\s+me\\s+to)\\s+([^?.,!]+)",
+                RegexOption.IGNORE_CASE
+            ).find(trimmed)
+            if (travelPhraseMatch != null) {
+                cleanPlaceName(travelPhraseMatch.groupValues[1])?.let { return it }
+            }
+
             // 5. "directions/route/distance/way to <target>"
             val dirMatch = Regex(
                 "\\b(?:directions|route|distance|way|navigate)\\s+to\\s+([^?.,!]+)",
@@ -859,6 +873,11 @@ class QueryProcessor(context: Context) {
 
             // Natural transit route query patterns
             val hasTransitCue = TRANSIT_ROUTE_CUES.any { lower.contains(it) }
+            val hasVerifiedTravelTarget =
+                resolveExplicitDestination(trimmed) != null ||
+                (dest != null && resolveExplicitDestination(dest) != null)
+            val hasTravelPhraseWithDest =
+                NATURAL_TRAVEL_PHRASE_REGEX.containsMatchIn(lower) && hasVerifiedTravelTarget
 
             val isBareOriginToDest = origin != null && dest != null &&
                 !lower.startsWith("from ") &&
@@ -875,6 +894,7 @@ class QueryProcessor(context: Context) {
                 explicitRoute != null ||
                 hasTanglishCue ||
                 hasTransitCue ||
+                hasTravelPhraseWithDest ||
                 isBareOriginToDest ||
                 lower.contains("which bus") || lower.contains("what bus") ||
                 lower.contains("which metro") || lower.contains("what metro") ||

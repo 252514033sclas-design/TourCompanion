@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TourCompanion (Semmozhi) — Chennai Travel &amp; Transit Guide</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand" data-tab="home">
+        <img src="assets/semmozhi.png" alt="Semmozhi" class="brand-avatar" />
+        <div>
+          <div class="brand-title">TourCompanion</div>
+          <div class="brand-sub">Semmozhi &bull; Chennai Travel Buddy</div>
+        </div>
+      </div>
+      <nav class="nav-tabs" aria-label="Main navigation">
+        <button class="nav-btn active" data-tab="home">Home</button>
+        <button class="nav-btn" data-tab="chat">Ask Semmozhi</button>
+        <button class="nav-btn" data-tab="explore">Explore (56)</button>
+        <button class="nav-btn" data-tab="phrases">Useful Phrases</button>
+        <button class="nav-btn nav-sos" data-tab="safety">Emergency 112</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- HOME TAB -->
+    <section id="tab-home" class="tab-panel active">
+      <div class="hero-card">
+        <div class="hero-copy">
+          <span class="pill">Offline-First &bull; Verified Chennai Transit</span>
+          <h1>Vanakkam! Where to next?</h1>
+          <p>
+            Your verified Chennai travel companion on Android and Web. Ask Semmozhi for
+            MTC bus routes, CMRL Blue/Green/Yellow Line metro transfers, 56 curated destinations,
+            multilingual phrases, and instant 112 safety guidance.
+          </p>
+          <div class="hero-actions">
+            <button class="btn btn-primary" data-tab="chat">Ask Semmozhi Now</button>
+            <button class="btn btn-secondary" data-tab="explore">Browse 56 Destinations</button>
+          </div>
+          <div class="hero-stats">
+            <div class="stat"><strong>56</strong><span>Active Destinations</span></div>
+            <div class="stat"><strong>MTC + CMRL</strong><span>Bus &amp; Yellow Line</span></div>
+            <div class="stat"><strong>EN / TA / HI</strong><span>Multilingual Guide</span></div>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <div class="avatar-ring">
+            <img src="assets/semmozhi.png" alt="Semmozhi Avatar" />
+          </div>
+          <div class="avatar-caption">Semmozhi &bull; Online</div>
+        </div>
+      </div>
+
+      <h2 class="section-title">Quick Access</h2>
+      <div class="quick-grid">
+        <button class="quick-card" data-tab="chat">
+          <span class="qc-icon qc-teal">&#128172;</span>
+          <strong>Ask Semmozhi</strong>
+          <span>Natural chat &amp; REMEMBER route cards</span>
+        </button>
+        <button class="quick-card" data-tab="explore">
+          <span class="qc-icon qc-amber">&#129517;</span>
+          <strong>Explore Chennai</strong>
+          <span>56 verified places, timings &amp; tips</span>
+        </button>
+        <button class="quick-card" data-tab="phrases">
+          <span class="qc-icon qc-blue">&#128483;</span>
+          <strong>Useful Phrases</strong>
+          <span>English, Tamil &amp; Hindi with voice</span>
+        </button>
+        <button class="quick-card quick-sos" data-tab="safety">
+          <span class="qc-icon qc-red">SOS</span>
+          <strong>Emergency 112</strong>
+          <span>Police, Ambulance &amp; Fire helplines</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ASK SEMMOZHI CHAT TAB -->
+    <section id="tab-chat" class="tab-panel">
+      <div class="chat-shell">
+        <div class="chat-header">
+          <div class="chat-header-left">
+            <img src="assets/semmozhi.png" alt="Semmozhi" class="chat-avatar" />
+            <div>
+              <div class="chat-title">Semmozhi</div>
+              <div id="chatStatus" class="chat-status">Online &bull; ready to help</div>
+            </div>
+          </div>
+          <div class="chat-controls">
+            <div class="lang-switch" role="group" aria-label="Language">
+              <button class="lang-btn active" data-lang="en">English</button>
+              <button class="lang-btn" data-lang="ta">&#2980;&#2990;&#3007;&#2996;&#3021;</button>
+              <button class="lang-btn" data-lang="hi">&#2361;&#2367;&#2344;&#2381;&#2342;&#2368;</button>
+            </div>
+            <button id="btnVoiceToggle" class="icon-btn" title="Toggle voice playback">&#128266; Voice ON</button>
+            <button id="btnUseGps" class="icon-btn" title="Use browser GPS location">&#128205; GPS</button>
+          </div>
+        </div>
+
+        <div id="chatMessages" class="chat-messages">
+          <div class="msg-row msg-bot">
+            <img src="assets/semmozhi.png" alt="Semmozhi" class="msg-mini-avatar" />
+            <div class="msg-bubble bot-bubble">
+              Vanakkam! I'm Semmozhi, your Chennai travel buddy. Ask me about bus/metro routes, places, or safety.
+            </div>
+          </div>
+        </div>
+
+        <div class="starter-chips">
+          <button class="chip" data-q="Which transport should I use to reach Marina Beach?">Transport to Marina Beach</button>
+          <button class="chip" data-q="I want to go vr mall">I want to go vr mall</button>
+          <button class="chip" data-q="Which transport should I use to reach Theosophical Society?">Theosophical Society</button>
+          <button class="chip" data-q="Tell me about Arulmigu Kapaleeshwarar Temple">About Kapaleeshwarar Temple</button>
+          <button class="chip" data-q="What malls are near Marina Beach?">Malls near Marina Beach</button>
+        </div>
+
+        <form id="chatForm" class="chat-input-bar">
+          <input
+            id="chatInput"
+            type="text"
+            placeholder="Ask Semmozhi (e.g., Which bus to Marina Beach? or I want to go vr mall)..."
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-primary">Send</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- EXPLORE (56 DESTINATIONS + TIPS) TAB -->
+    <section id="tab-explore" class="tab-panel">
+      <div class="explore-header">
+        <div>
+          <h2 class="section-title">Explore Chennai (56 Verified Destinations)</h2>
+          <p class="muted">Live data from MySQL <code>tour_companion.destinations</code></p>
+        </div>
+        <div class="explore-filters">
+          <input id="destSearch" type="search" placeholder="Search places (e.g., Marina, Temple, Mall)..." />
+          <select id="destCategory">
+            <option value="">All Categories</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="destGrid" class="dest-grid">
+        <div class="loading-box">Loading verified Chennai destinations...</div>
+      </div>
+
+      <h2 class="section-title" style="margin-top: 2rem;">Travel Tips</h2>
+      <div id="tipsGrid" class="tips-grid"></div>
+    </section>
+
+    <!-- USEFUL PHRASES TAB -->
+    <section id="tab-phrases" class="tab-panel">
+      <div class="explore-header">
+        <div>
+          <h2 class="section-title">Useful Travel Phrases</h2>
+          <p class="muted">Tap Speak to hear the phrase aloud in your browser</p>
+        </div>
+        <div class="lang-switch" id="phraseLangFilter">
+          <button class="lang-btn active" data-plang="All">All</button>
+          <button class="lang-btn" data-plang="Tamil">Tamil</button>
+          <button class="lang-btn" data-plang="Hindi">Hindi</button>
+          <button class="lang-btn" data-plang="English">English</button>
+        </div>
+      </div>
+      <div id="phrasesGrid" class="phrases-grid"></div>
+    </section>
+
+    <!-- SAFETY & EMERGENCY 112 TAB -->
+    <section id="tab-safety" class="tab-panel">
+      <div class="sos-banner">
+        <div>
+          <span class="sos-badge">SOS</span>
+          <h2>Emergency 112 &mdash; India Unified Helpline</h2>
+          <p>If you are in immediate danger, contact emergency services right away.</p>
+        </div>
+        <a href="tel:112" class="btn btn-sos">Call 112</a>
+      </div>
+
+      <div class="safety-grid">
+        <div class="safety-card">
+          <h3>Important Helplines</h3>
+          <ul>
+            <li><strong>112</strong> &mdash; National Emergency (Police / Fire / Ambulance)</li>
+            <li><strong>100</strong> &mdash; Chennai City Police</li>
+            <li><strong>108</strong> &mdash; Medical Emergency / Ambulance</li>
+            <li><strong>101</strong> &mdash; Fire &amp; Rescue</li>
+            <li><strong>1091</strong> &mdash; Women Helpline</li>
+            <li><strong>1363</strong> &mdash; Incredible India Tourist Helpline</li>
+          </ul>
+        </div>
+        <div class="safety-card">
+          <h3>While You Wait</h3>
+          <ul>
+            <li>Stay calm and move to a well-lit, busy public place if possible.</li>
+            <li>Tell the operator your exact landmark or nearest bus/metro stop.</li>
+            <li>Stay on the line until emergency assistance arrives.</li>
+            <li>Keep digital/paper copies of your ID and emergency contact handy.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Destination Detail Modal -->
+  <div id="destModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button id="closeModal" class="modal-close" aria-label="Close">&times;</button>
+      <span id="modalCategory" class="pill"></span>
+      <h2 id="modalTitle"></h2>
+      <p id="modalOverview" class="modal-overview"></p>
+      <div class="modal-meta">
+        <div><strong>Timings:</strong> <span id="modalTimings"></span></div>
+        <div><strong>Entry Fee:</strong> <span id="modalFee"></span></div>
+        <div><strong>How to Reach:</strong> <span id="modalReach"></span></div>
+        <div><strong>Safety Tips:</strong> <span id="modalSafety"></span></div>
+      </div>
+      <div class="modal-actions">
+        <button id="modalAskTransport" class="btn btn-primary">Ask Semmozhi for Bus &amp; Metro</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="container">
+      TourCompanion (Semmozhi) &bull; Powered by your XAMPP PHP &amp; MySQL Backend
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

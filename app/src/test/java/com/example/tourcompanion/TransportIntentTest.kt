@@ -526,4 +526,53 @@ class TransportIntentTest {
         assertEquals("Marina Beach", result.transportIntent?.destination)
         assertNull(result.transportIntent?.origin)
     }
+
+    @Test
+    fun testNaturalTravelPhrasesWithoutAndWithTo() {
+        val routeQueries = listOf(
+            "I want to go vr mall",
+            "I need to go to VR mall",
+            "I want to travel to VR mall",
+            "I am going to VR mall",
+            "How can I go to VR mall"
+        )
+        for (q in routeQueries) {
+            val result = QueryProcessor.classifyTravelIntent(q)
+            assertEquals("Expected TRANSPORT_ROUTE_SEARCH for '$q'", TravelIntent.TRANSPORT_ROUTE_SEARCH, result.intent)
+            assertEquals("VR Chennai", result.transportIntent?.destination)
+        }
+
+        // Existing DISTANCE_DIRECTIONS contract preserved for "want to go to <dest>"
+        for (q in listOf("I want to go to VR mall", "I want to go to VR Chennai")) {
+            val result = QueryProcessor.classifyTravelIntent(q)
+            assertEquals("Expected DISTANCE_DIRECTIONS for '$q'", TravelIntent.DISTANCE_DIRECTIONS, result.intent)
+            assertTrue(result.requiresLocation)
+        }
+
+        // Informational VR Chennai queries remain DESTINATION_DETAILS
+        for (q in listOf("Tell me about VR Chennai", "What is VR Chennai?")) {
+            val result = QueryProcessor.classifyTravelIntent(q)
+            assertEquals("Expected DESTINATION_DETAILS for '$q'", TravelIntent.DESTINATION_DETAILS, result.intent)
+            assertEquals(TransportSubIntent.NONE, QueryProcessor.detectTransportIntent(q).subIntent)
+        }
+
+        // Unrelated conversational query containing "go" must NOT become transport
+        val unrelated = QueryProcessor.classifyTravelIntent("I want to go home and sleep")
+        assertNotEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, unrelated.intent)
+
+        // SmallTalk & existing transport regressions intact
+        assertNotNull(SmallTalk.reply("Hi"))
+
+        val theo = QueryProcessor.classifyTravelIntent("Which transport should I use to reach Theosophical Society?")
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, theo.intent)
+        assertEquals("Theosophical Society, Adyar", theo.transportIntent?.destination)
+
+        val metro = QueryProcessor.classifyTravelIntent("From Poonamallee Bypass to Vadapalani by metro")
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, metro.intent)
+        assertEquals("subway", metro.transportIntent?.mode)
+
+        val phoenix = QueryProcessor.classifyTravelIntent("Which transport should I use to reach Phoenix Market City Chennai?")
+        assertEquals(TravelIntent.TRANSPORT_ROUTE_SEARCH, phoenix.intent)
+        assertEquals("Phoenix Marketcity Chennai", phoenix.transportIntent?.destination)
+    }
 }
