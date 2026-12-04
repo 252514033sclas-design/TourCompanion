@@ -95,7 +95,7 @@ class ChatViewModel : ViewModel() {
             val initialSemmozhiMsg = ChatMessage.SemmozhiText(
                 id = semmozhiMsgId,
                 text = fullText,
-                revealedText = if (_spokenReplies.value) "" else fullText.split(" ").firstOrNull() ?: "",
+                revealedText = "",
                 isRevealing = true,
                 richCard = richCard
             )
@@ -105,6 +105,7 @@ class ChatViewModel : ViewModel() {
             _messages.value = updatedList
 
             if (!_spokenReplies.value) {
+                _uiState.value = UiState.IDLE
                 startTypewriterReveal(semmozhiMsgId, fullText, richCard)
             } else {
                 _uiState.value = UiState.SPEAKING
@@ -152,18 +153,21 @@ class ChatViewModel : ViewModel() {
     private fun startTypewriterReveal(msgId: String, fullText: String, richCard: RichCardData?) {
         currentRevealJob?.cancel()
         currentRevealJob = viewModelScope.launch {
-            val words = fullText.split(" ")
-            var currentText = ""
-            for (i in words.indices) {
-                currentText += if (i == 0) words[i] else " " + words[i]
+            val totalLen = fullText.length
+            // Stream smoothly at ~60fps (~1.4s total for typical answers, like ChatGPT token streaming)
+            val chunkSize = maxOf(3, totalLen / 85)
+            var cursor = 0
+            while (cursor < totalLen) {
+                cursor = minOf(totalLen, cursor + chunkSize)
+                val currentText = fullText.substring(0, cursor)
                 val list = _messages.value.toMutableList()
                 val index = list.indexOfFirst { it.id == msgId }
                 if (index != -1 && list[index] is ChatMessage.SemmozhiText) {
                     val msg = list[index] as ChatMessage.SemmozhiText
-                    list[index] = msg.copy(revealedText = currentText, isRevealing = i < words.size - 1)
+                    list[index] = msg.copy(revealedText = currentText, isRevealing = cursor < totalLen)
                     _messages.value = list
                 }
-                delay(40)
+                delay(16)
             }
             finishSpeechReveal(msgId)
         }

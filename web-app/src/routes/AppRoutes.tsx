@@ -17,6 +17,7 @@ const VoiceLabPage = lazy(() => import('../pages/VoiceLabPage'))
 const SafetyPage = lazy(() => import('../pages/SafetyPage'))
 const EmergencyPage = lazy(() => import('../pages/EmergencyPage'))
 const ProfilePage = lazy(() => import('../pages/ProfilePage'))
+const SettingsPage = lazy(() => import('../pages/SettingsPage'))
 
 function PageFallback() {
   return (
@@ -48,6 +49,7 @@ export default function AppRoutes() {
             <Route path="/safety" element={<SafetyPage />} />
             <Route path="/emergency" element={<EmergencyPage />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/settings" element={<SettingsPage />} />
           </Route>
         </Route>
 

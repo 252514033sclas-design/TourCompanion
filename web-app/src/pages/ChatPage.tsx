@@ -239,13 +239,25 @@ export default function ChatPage() {
     setInput('')
     setThinking(true)
 
+    const streamAssistantReply = (fullText: string, remember?: string[]) => {
+      const msgId = `b_${Date.now()}`
+      setMessages((prev) => [...prev, { id: msgId, role: 'assistant', text: '', remember }])
+      const chunkSize = Math.max(3, Math.floor(fullText.length / 85))
+      let cursor = 0
+      const timer = window.setInterval(() => {
+        cursor = Math.min(fullText.length, cursor + chunkSize)
+        const slice = fullText.slice(0, cursor)
+        setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, text: slice } : m)))
+        if (cursor >= fullText.length) {
+          window.clearInterval(timer)
+        }
+      }, 16)
+    }
+
     try {
       const localOrTransport = await handleTransportOrRag(query)
       if (localOrTransport) {
-        setMessages((prev) => [
-          ...prev,
-          { id: `b_${Date.now()}`, role: 'assistant', text: localOrTransport.text, remember: localOrTransport.remember },
-        ])
+        streamAssistantReply(localOrTransport.text, localOrTransport.remember)
         speak(localOrTransport.text)
         return
       }
@@ -259,7 +271,7 @@ export default function ChatPage() {
         conversation_history: history,
       })
       const reply = formatQueryApiReply(res)
-      setMessages((prev) => [...prev, { id: `b_${Date.now()}`, role: 'assistant', text: reply }])
+      streamAssistantReply(reply)
       speak(reply)
     } catch (err) {
       setMessages((prev) => [

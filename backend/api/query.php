@@ -475,7 +475,7 @@ foreach ($proximityCues as $pc) {
 
 $unsupportedPlanningCues = [
     'peaceful', 'quiet', 'calm', 'relaxing', 'romantic',
-    'hour', 'hours', 'half day', 'minute', 'minutes'
+    'minute', 'minutes'
 ];
 $hasUnsupportedPlanning = false;
 foreach ($unsupportedPlanningCues as $upc) {
@@ -597,6 +597,397 @@ if ($isShoppingDiscovery) {
         'gemma_used'              => $gemmaUsed
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
+}
+
+// --- Follow-Up Transport Planner for Previously Mentioned Places ---
+$hasTransportFollowUpCue = (bool)preg_match(
+    '/\b(?:transport|bus|metro|train|auto|cab|taxi|reach|travel|get\s+to|commute)\b/i',
+    $cleanQ
+);
+$hasMentionedRefCue = (bool)preg_match(
+    '/\b(?:mentioned|these|those|above|listed|each|them|these\s+places|those\s+places|the\s+places)\b/i',
+    $cleanQ
+);
+
+if ($hasTransportFollowUpCue && $hasMentionedRefCue && is_array($history) && !empty($history)) {
+    $assistantTexts = [];
+    foreach (array_reverse($history) as $hItem) {
+        if (!is_array($hItem)) continue;
+        $role = strtolower((string)($hItem['role'] ?? ''));
+        $txt  = trim((string)($hItem['text'] ?? $hItem['content'] ?? ''));
+        if ($role === 'assistant' && $txt !== '') {
+            $assistantTexts[] = $txt;
+            if (count($assistantTexts) >= 2) break;
+        }
+    }
+
+    if (!empty($assistantTexts)) {
+        $allActive = [];
+        $res = $conn->query("SELECT id, name, category, area, how_to_reach
+                             FROM destinations
+                             WHERE is_active = 1 AND city = 'Chennai'");
+        while ($res && $row = $res->fetch_assoc()) {
+            $allActive[] = $row;
+        }
+
+        $matchedPlaces = [];
+        $seenIds = [];
+        foreach ($assistantTexts as $aText) {
+            $aLower = mb_strtolower($aText, 'UTF-8');
+            $positions = [];
+            foreach ($allActive as $row) {
+                $id = (int)$row['id'];
+                if (isset($seenIds[$id])) continue;
+                $nameLower = mb_strtolower((string)$row['name'], 'UTF-8');
+                $pos = mb_strpos($aLower, $nameLower);
+                if ($pos !== false) {
+                    $positions[] = ['pos' => $pos, 'row' => $row];
+                    $seenIds[$id] = true;
+                }
+            }
+            usort($positions, fn($a, $b) => $a['pos'] <=> $b['pos']);
+            foreach ($positions as $p) {
+                $matchedPlaces[] = $p['row'];
+            }
+            if (!empty($matchedPlaces)) break;
+        }
+
+        if (!empty($matchedPlaces)) {
+            $tLines = ["Transport options for the mentioned places:"];
+            $factLines = ["Verified Transport Options for Mentioned Chennai Places:"];
+            foreach ($matchedPlaces as $idx => $mp) {
+                $n = $idx + 1;
+                $area = trim((string)($mp['area'] ?? 'Chennai'));
+                $how  = trim((string)($mp['how_to_reach'] ?? ''));
+                if ($how === '') {
+                    $how = "Accessible via Chennai Metro, MTC city buses, or auto/cab within {$area}.";
+                }
+                $tLines[] = "";
+                $tLines[] = "{$n}. {$mp['name']} ({$area})";
+                $tLines[] = "• {$how}";
+                $factLines[] = "• {$mp['name']} ({$area}): {$how}";
+            }
+            $tLines[] = "";
+            $tLines[] = "Quick tip: Chennai Metro connects MGR Central, Egmore, and Airport (MAA) directly; use Metro for long legs and short auto/walk for nearby stops.";
+
+            $deterministicAnswer = implode("\n", $tLines);
+            $verifiedFactBlock = implode("\n", $factLines);
+
+            $gemmaAnswer = null;
+            $gemmaUsed   = false;
+            $gemmaAvailable = function_exists('call_local_gemma') && function_exists('is_local_ai_available') && is_local_ai_available();
+            if ($gemmaAvailable) {
+                $rawAnswer = call_local_gemma(
+                    $question,
+                    "Transport for Mentioned Places",
+                    $verifiedFactBlock,
+                    ['timeout' => 15, 'max_tokens' => 200],
+                    $history
+                );
+                if ($rawAnswer !== null && trim($rawAnswer) !== '') {
+                    $gemmaAnswer = trim($rawAnswer);
+                    $gemmaUsed   = true;
+                }
+            }
+
+            $finalAnswer = ($gemmaUsed && $gemmaAnswer !== null) ? $gemmaAnswer : $deterministicAnswer;
+
+            echo json_encode([
+                'success'                 => true,
+                'intent'                  => 'FOLLOWUP_TRANSPORT',
+                'requires_gemma'          => true,
+                'verified_info_available' => true,
+                'topic'                   => 'Transport for Mentioned Places',
+                'verified_facts'          => [
+                    'count'        => count($matchedPlaces),
+                    'destinations' => $matchedPlaces
+                ],
+                'answer'                  => $finalAnswer,
+                'deterministic_answer'    => $deterministicAnswer,
+                'gemma_used'              => $gemmaUsed
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+    }
+}
+
+// --- Time-Constrained Layover / Transit Itinerary Planner ---
+$layoverHours = null;
+if (preg_match('/\b(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/i', $cleanQ, $hm)) {
+    $layoverHours = (float)$hm[1];
+} elseif (strpos($cleanQ, 'half day') !== false) {
+    $layoverHours = 4.5;
+}
+
+$hasItineraryCue = (bool)preg_match(
+    '/\b(?:visit|visite|explore|see|places?|sightseeing|itinerary|plan|flight|airport|board|layover|transit|train|station|kill\s+time)\b/i',
+    $cleanQ
+);
+
+if ($layoverHours !== null && $layoverHours > 0 && $hasItineraryCue) {
+    $hubs = [
+        'mgr central' => ['name' => 'MGR Chennai Central', 'lat' => 13.0827, 'lon' => 80.2707],
+        'chennai central' => ['name' => 'MGR Chennai Central', 'lat' => 13.0827, 'lon' => 80.2707],
+        'central' => ['name' => 'MGR Chennai Central', 'lat' => 13.0827, 'lon' => 80.2707],
+        'egmore' => ['name' => 'Chennai Egmore', 'lat' => 13.0732, 'lon' => 80.2609],
+        'airport' => ['name' => 'Chennai International Airport (MAA)', 'lat' => 12.9941, 'lon' => 80.1709],
+        'meenambakkam' => ['name' => 'Chennai International Airport (MAA)', 'lat' => 12.9941, 'lon' => 80.1709],
+        'cmbt' => ['name' => 'CMBT Koyambedu', 'lat' => 13.0694, 'lon' => 80.2060],
+        'koyambedu' => ['name' => 'CMBT Koyambedu', 'lat' => 13.0694, 'lon' => 80.2060],
+        'guindy' => ['name' => 'Guindy', 'lat' => 13.0067, 'lon' => 80.2206],
+        't nagar' => ['name' => 'T. Nagar', 'lat' => 13.0418, 'lon' => 80.2341],
+        'mylapore' => ['name' => 'Mylapore', 'lat' => 13.0339, 'lon' => 80.2676],
+        'marina' => ['name' => 'Marina Beach', 'lat' => 13.0500, 'lon' => 80.2824],
+    ];
+
+    $startHub = ['name' => 'Chennai Central', 'lat' => 13.0827, 'lon' => 80.2707];
+    foreach ($hubs as $key => $hub) {
+        if (strpos($cleanQ, $key) !== false && $key !== 'airport' && $key !== 'meenambakkam') {
+            $startHub = $hub;
+            break;
+        }
+    }
+
+    $isFlight = (bool)preg_match('/\b(?:flight|board|airport|maa|meenambakkam)\b/i', $cleanQ);
+    $isTrain  = (bool)preg_match('/\b(?:train|railway)\b/i', $cleanQ);
+    $bufferHours = $isFlight ? 2.5 : ($isTrain ? 1.0 : 0.5);
+    $transitHours = $isFlight ? 1.5 : 1.0;
+    $usableHours = max(0.5, $layoverHours - $bufferHours - $transitHours);
+    $airportLat = 12.9941;
+    $airportLon = 80.1709;
+
+    $haversineKm = function (float $lat1, float $lon1, float $lat2, float $lon2): float {
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLon = deg2rad($lon2 - $lon1);
+        $a = sin($dLat / 2) * sin($dLat / 2) +
+             cos(deg2rad($lat1)) * cos(deg2rad($lat2)) *
+             sin($dLon / 2) * sin($dLon / 2);
+        return 6371.0 * 2.0 * atan2(sqrt($a), sqrt(1.0 - $a));
+    };
+
+    $destRows = [];
+    $res = $conn->query("SELECT id, name, category, area, overview, timings, entry_fee, latitude, longitude
+                         FROM destinations
+                         WHERE is_active = 1 AND city = 'Chennai'
+                           AND latitude IS NOT NULL AND longitude IS NOT NULL");
+    while ($res && $row = $res->fetch_assoc()) {
+        $lat = (float)$row['latitude'];
+        $lon = (float)$row['longitude'];
+        $distStart = $haversineKm($startHub['lat'], $startHub['lon'], $lat, $lon);
+        $distAirport = $haversineKm($lat, $lon, $airportLat, $airportLon);
+        // Score favors places near startHub OR along the corridor toward Airport
+        $score = $isFlight ? ($distStart * 0.55 + $distAirport * 0.45) : $distStart;
+        $row['dist_start_km'] = round($distStart, 1);
+        $row['dist_airport_km'] = round($distAirport, 1);
+        $row['corridor_score'] = $score;
+        $destRows[] = $row;
+    }
+
+    usort($destRows, fn($a, $b) => $a['corridor_score'] <=> $b['corridor_score']);
+
+    // Pick diverse categories (max 1 per category first, up to 4-5 stops depending on usableHours)
+    $maxStops = $usableHours >= 4.0 ? 4 : ($usableHours >= 2.0 ? 3 : 2);
+    $picked = [];
+    $usedCats = [];
+    foreach ($destRows as $row) {
+        if (count($picked) >= $maxStops) break;
+        $cat = (string)$row['category'];
+        if (isset($usedCats[$cat])) continue;
+        $usedCats[$cat] = true;
+        $picked[] = $row;
+    }
+    if (count($picked) < $maxStops) {
+        foreach ($destRows as $row) {
+            if (count($picked) >= $maxStops) break;
+            $already = false;
+            foreach ($picked as $p) {
+                if ($p['id'] === $row['id']) { $already = true; break; }
+            }
+            if (!$already) $picked[] = $row;
+        }
+    }
+
+    $hoursLabel = rtrim(rtrim(number_format($layoverHours, 1, '.', ''), '0'), '.');
+    $usableLabel = rtrim(rtrim(number_format($usableHours, 1, '.', ''), '0'), '.');
+
+    $lines = [];
+    $lines[] = "With {$hoursLabel} hours starting from {$startHub['name']}" . ($isFlight ? " before your flight at Chennai Airport (MAA)" : "") . ":";
+    if ($isFlight) {
+        $lines[] = "• Time budget: ~{$usableLabel} hrs for sightseeing (reserving ~2.5 hrs for airport check-in/security & ~1.5 hrs for Metro/cab transit).";
+    } else {
+        $lines[] = "• Time budget: ~{$usableLabel} hrs for sightseeing (reserving transit & boarding buffer).";
+    }
+    $lines[] = "";
+    $lines[] = "Recommended verified stops along your route:";
+    foreach ($picked as $i => $d) {
+        $num = $i + 1;
+        $timing = !empty($d['timings']) ? " | Timings: {$d['timings']}" : "";
+        $airportNote = $isFlight ? ", {$d['dist_airport_km']} km to Airport" : "";
+        $lines[] = "{$num}. {$d['name']} ({$d['category']}, {$d['dist_start_km']} km from {$startHub['name']}{$airportNote}{$timing})";
+    }
+    if ($isFlight) {
+        $lines[] = "";
+        $lines[] = "Transit tip: Chennai Metro Blue Line runs directly from MGR Chennai Central through Saidapet/Guindy to Airport (Meenambakkam) in ~45 mins, avoiding road traffic.";
+    }
+
+    $deterministicAnswer = implode("\n", $lines);
+
+    $factLines = [
+        "Verified Transit Itinerary ({$hoursLabel}h from {$startHub['name']}" . ($isFlight ? " to Chennai Airport" : "") . "):"
+    ];
+    foreach ($picked as $d) {
+        $factLines[] = "• {$d['name']} | {$d['category']} | {$d['dist_start_km']} km from {$startHub['name']} | {$d['dist_airport_km']} km to Airport | Timings: {$d['timings']} | {$d['overview']}";
+    }
+    $verifiedFactBlock = implode("\n", $factLines);
+
+    $gemmaAnswer = null;
+    $gemmaUsed   = false;
+    $gemmaAvailable = function_exists('call_local_gemma') && function_exists('is_local_ai_available') && is_local_ai_available();
+    if ($gemmaAvailable && !empty($picked)) {
+        $rawAnswer = call_local_gemma(
+            $question,
+            "Chennai Transit Itinerary",
+            $verifiedFactBlock,
+            ['timeout' => 15, 'max_tokens' => 180],
+            $history
+        );
+        if ($rawAnswer !== null && trim($rawAnswer) !== '') {
+            $gemmaAnswer = trim($rawAnswer);
+            $gemmaUsed   = true;
+        }
+    }
+
+    $finalAnswer = ($gemmaUsed && $gemmaAnswer !== null) ? $gemmaAnswer : $deterministicAnswer;
+
+    echo json_encode([
+        'success'                 => true,
+        'intent'                  => 'TRANSIT_ITINERARY',
+        'requires_gemma'          => true,
+        'verified_info_available' => true,
+        'topic'                   => 'Chennai Transit Itinerary',
+        'verified_facts'          => [
+            'hours'        => $layoverHours,
+            'usable_hours' => $usableHours,
+            'start_hub'    => $startHub['name'],
+            'destinations' => $picked
+        ],
+        'answer'                  => $finalAnswer,
+        'deterministic_answer'    => $deterministicAnswer,
+        'gemma_used'              => $gemmaUsed
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// --- Follow-Up Transport Planner for Previously Mentioned Places ---
+$hasTransportFollowUpCue = (bool)preg_match(
+    '/\b(?:transport|bus|metro|train|auto|cab|taxi|reach|travel|get\s+to|commute)\b/i',
+    $cleanQ
+);
+$hasMentionedRefCue = (bool)preg_match(
+    '/\b(?:mentioned|these|those|above|listed|each|them|these\s+places|those\s+places|the\s+places)\b/i',
+    $cleanQ
+);
+
+if ($hasTransportFollowUpCue && $hasMentionedRefCue && is_array($history) && !empty($history)) {
+    $assistantTexts = [];
+    foreach (array_reverse($history) as $hItem) {
+        if (!is_array($hItem)) continue;
+        $role = strtolower((string)($hItem['role'] ?? ''));
+        $txt  = trim((string)($hItem['text'] ?? $hItem['content'] ?? ''));
+        if ($role === 'assistant' && $txt !== '') {
+            $assistantTexts[] = $txt;
+            if (count($assistantTexts) >= 2) break;
+        }
+    }
+
+    if (!empty($assistantTexts)) {
+        $allActive = [];
+        $res = $conn->query("SELECT id, name, category, area, how_to_reach
+                             FROM destinations
+                             WHERE is_active = 1 AND city = 'Chennai'");
+        while ($res && $row = $res->fetch_assoc()) {
+            $allActive[] = $row;
+        }
+
+        $matchedPlaces = [];
+        $seenIds = [];
+        foreach ($assistantTexts as $aText) {
+            $aLower = mb_strtolower($aText, 'UTF-8');
+            $positions = [];
+            foreach ($allActive as $row) {
+                $id = (int)$row['id'];
+                if (isset($seenIds[$id])) continue;
+                $nameLower = mb_strtolower((string)$row['name'], 'UTF-8');
+                $pos = mb_strpos($aLower, $nameLower);
+                if ($pos !== false) {
+                    $positions[] = ['pos' => $pos, 'row' => $row];
+                    $seenIds[$id] = true;
+                }
+            }
+            usort($positions, fn($a, $b) => $a['pos'] <=> $b['pos']);
+            foreach ($positions as $p) {
+                $matchedPlaces[] = $p['row'];
+            }
+            if (!empty($matchedPlaces)) break;
+        }
+
+        if (!empty($matchedPlaces)) {
+            $tLines = ["Transport options for the mentioned places:"];
+            $factLines = ["Verified Transport Options for Mentioned Chennai Places:"];
+            foreach ($matchedPlaces as $idx => $mp) {
+                $n = $idx + 1;
+                $area = trim((string)($mp['area'] ?? 'Chennai'));
+                $how  = trim((string)($mp['how_to_reach'] ?? ''));
+                if ($how === '') {
+                    $how = "Accessible via Chennai Metro, MTC city buses, or auto/cab within {$area}.";
+                }
+                $tLines[] = "";
+                $tLines[] = "{$n}. {$mp['name']} ({$area})";
+                $tLines[] = "• {$how}";
+                $factLines[] = "• {$mp['name']} ({$area}): {$how}";
+            }
+            $tLines[] = "";
+            $tLines[] = "Quick tip: Chennai Metro connects MGR Central, Egmore, and Airport (MAA) directly; use Metro for long legs and short auto/walk for nearby stops.";
+
+            $deterministicAnswer = implode("\n", $tLines);
+            $verifiedFactBlock = implode("\n", $factLines);
+
+            $gemmaAnswer = null;
+            $gemmaUsed   = false;
+            $gemmaAvailable = function_exists('call_local_gemma') && function_exists('is_local_ai_available') && is_local_ai_available();
+            if ($gemmaAvailable) {
+                $rawAnswer = call_local_gemma(
+                    $question,
+                    "Transport for Mentioned Places",
+                    $verifiedFactBlock,
+                    ['timeout' => 15, 'max_tokens' => 200],
+                    $history
+                );
+                if ($rawAnswer !== null && trim($rawAnswer) !== '') {
+                    $gemmaAnswer = trim($rawAnswer);
+                    $gemmaUsed   = true;
+                }
+            }
+
+            $finalAnswer = ($gemmaUsed && $gemmaAnswer !== null) ? $gemmaAnswer : $deterministicAnswer;
+
+            echo json_encode([
+                'success'                 => true,
+                'intent'                  => 'FOLLOWUP_TRANSPORT',
+                'requires_gemma'          => true,
+                'verified_info_available' => true,
+                'topic'                   => 'Transport for Mentioned Places',
+                'verified_facts'          => [
+                    'count'        => count($matchedPlaces),
+                    'destinations' => $matchedPlaces
+                ],
+                'answer'                  => $finalAnswer,
+                'deterministic_answer'    => $deterministicAnswer,
+                'gemma_used'              => $gemmaUsed
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+    }
 }
 
 // --- Generic 5-Theme Destination Discovery Path ---

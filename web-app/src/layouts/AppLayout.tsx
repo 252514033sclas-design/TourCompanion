@@ -15,6 +15,7 @@ import {
   X,
   PhoneCall,
   LogOut,
+  Settings,
 } from 'lucide-react'
 import semmozhiAvatar from '../assets/semmozhi.png'
 import { useAuth } from '../store/AuthContext'
@@ -30,6 +31,7 @@ const navItems = [
   { to: '/voice-lab', label: 'Voice Lab', icon: Mic },
   { to: '/safety', label: 'Safety & 112', icon: ShieldAlert },
   { to: '/profile', label: 'Profile', icon: User },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
 export default function AppLayout() {

@@ -1,8 +1,12 @@
 package com.example.tourcompanion
 
+import android.graphics.Color
+import android.graphics.Typeface
 import android.text.SpannableString
+import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -68,9 +72,10 @@ class ChatAdapter(
 
         fun bind(item: ChatMessage.SemmozhiText, onBubbleClick: (ChatMessage.SemmozhiText) -> Unit) {
             val fullText = item.revealedText
-            if (item.activeWordStart >= 0 && item.activeWordEnd > item.activeWordStart && item.activeWordEnd <= fullText.length) {
-                val spannable = SpannableString(fullText)
-                val primaryColor = ContextCompat.getColor(itemView.context, R.color.primary)
+            val primaryColor = ContextCompat.getColor(itemView.context, R.color.primary)
+            val formatted = formatSemmozhiText(fullText, primaryColor)
+            if (item.activeWordStart >= 0 && item.activeWordEnd > item.activeWordStart && item.activeWordEnd <= formatted.length) {
+                val spannable = SpannableStringBuilder(formatted)
                 spannable.setSpan(
                     ForegroundColorSpan(primaryColor),
                     item.activeWordStart,
@@ -79,7 +84,7 @@ class ChatAdapter(
                 )
                 bubbleText.text = spannable
             } else {
-                bubbleText.text = fullText
+                bubbleText.text = formatted
             }
 
             bubbleCard.setOnClickListener {
@@ -157,4 +162,55 @@ class ChatAdapter(
             // Typing indicator animation
         }
     }
+}
+
+private fun formatSemmozhiText(raw: String, primaryColor: Int): CharSequence {
+    if (raw.isBlank()) return raw
+
+    val sb = SpannableStringBuilder()
+    val lines = raw.split("\n")
+    val numberedRegex = Regex("""^(\d+\.\s+[^(\n]+)""")
+    val boldLabelRegex = Regex("""^((?:•\s*)?(?:Time budget|Transit tip|Recommended verified stops[^:]*|Timings|Entry Fee|How to Reach|Best Time):)""", RegexOption.IGNORE_CASE)
+
+    lines.forEachIndexed { idx, originalLine ->
+        val lineStart = sb.length
+        // Strip **markdown** bold markers and style them cleanly
+        var line = originalLine
+        val boldRanges = mutableListOf<IntRange>()
+        val mdBold = Regex("""\*\*(.+?)\*\*""")
+        var offset = 0
+        val cleanBuilder = StringBuilder()
+        for (match in mdBold.findAll(line)) {
+            cleanBuilder.append(line, offset, match.range.first)
+            val startInClean = cleanBuilder.length
+            cleanBuilder.append(match.groupValues[1])
+            boldRanges.add(startInClean until cleanBuilder.length)
+            offset = match.range.last + 1
+        }
+        cleanBuilder.append(line, offset, line.length)
+        line = cleanBuilder.toString()
+
+        sb.append(line)
+
+        for (r in boldRanges) {
+            sb.setSpan(StyleSpan(Typeface.BOLD), lineStart + r.first, lineStart + r.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+
+        val numMatch = numberedRegex.find(line)
+        if (numMatch != null) {
+            val end = lineStart + numMatch.groupValues[1].trimEnd().length
+            sb.setSpan(StyleSpan(Typeface.BOLD), lineStart, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.setSpan(ForegroundColorSpan(primaryColor), lineStart, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        } else {
+            val labelMatch = boldLabelRegex.find(line)
+            if (labelMatch != null) {
+                val end = lineStart + labelMatch.groupValues[1].length
+                sb.setSpan(StyleSpan(Typeface.BOLD), lineStart, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sb.setSpan(ForegroundColorSpan(Color.parseColor("#0F172A")), lineStart, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+
+        if (idx < lines.lastIndex) sb.append("\n")
+    }
+    return sb
 }

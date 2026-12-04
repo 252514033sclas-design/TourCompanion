@@ -254,6 +254,7 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             layoutManager = LinearLayoutManager(this@AskSemmozhiActivity).apply {
                 stackFromEnd = true
             }
+            itemAnimator = null
             adapter = chatAdapter
         }
     }

@@ -4,8 +4,13 @@ import android.Manifest
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.EditText
@@ -44,6 +49,12 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var locationProvider: AppLocationManager
     private var hasPromptedLocationPermission = false
+
+    private var allDestinations: List<Destination> = emptyList()
+    private var selectedExploreCategory: String = ""
+    private var exploreSearchQuery: String = ""
+    private var exploreDestinationsLoaded = false
+    private var exploreDestinationsLoading = false
 
     private val locationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
@@ -182,6 +193,8 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             AppServices.travelTipsRepository(applicationContext).syncTips()
         }
+
+        setupExploreDestinations()
     }
 
     private fun row(
@@ -211,6 +224,8 @@ class MainActivity : AppCompatActivity() {
 
         if (itemId == R.id.nav_profile) {
             updateProfileData(fetchRemote = false)
+        } else if (itemId == R.id.nav_explore && !exploreDestinationsLoaded && !exploreDestinationsLoading) {
+            loadExploreDestinations()
         }
     }
 
@@ -393,5 +408,180 @@ class MainActivity : AppCompatActivity() {
                 )
             )
         }
+    }
+
+    // ---------------------------------------------------------
+    // Explore tab: 56 verified Chennai destinations
+    // ---------------------------------------------------------
+
+    private fun setupExploreDestinations() {
+        val searchInput = findViewById<EditText>(R.id.exploreSearchInput)
+        val retryButton = findViewById<View>(R.id.exploreRetryButton)
+
+        searchInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                exploreSearchQuery = s?.toString()?.trim().orEmpty()
+                renderExploreDestinations()
+            }
+        })
+
+        retryButton.setOnClickListener {
+            loadExploreDestinations()
+        }
+
+        loadExploreDestinations()
+    }
+
+    private fun loadExploreDestinations() {
+        if (exploreDestinationsLoading) return
+        exploreDestinationsLoading = true
+
+        val subtitleView = findViewById<TextView>(R.id.exploreDestinationsSubtitle)
+        val errorBox = findViewById<View>(R.id.exploreErrorBox)
+        subtitleView.text = "Loading verified destinations..."
+        errorBox.visibility = View.GONE
+
+        lifecycleScope.launch {
+            val result = DestinationApiClient().getDestinations(city = "Chennai")
+            exploreDestinationsLoading = false
+
+            when (result) {
+                is DestinationApiClient.Response.Success -> {
+                    allDestinations = result.data
+                    exploreDestinationsLoaded = true
+                    val count = allDestinations.size
+                    findViewById<TextView>(R.id.exploreDestinationsTitle).text =
+                        "Explore Chennai ($count Verified Destinations)"
+                    subtitleView.text = "Live data from MySQL tour_companion.destinations"
+                    renderExploreCategoryChips()
+                    renderExploreDestinations()
+                }
+                is DestinationApiClient.Response.Error -> {
+                    showExploreError("Could not load destinations (HTTP ${result.code}).")
+                }
+                is DestinationApiClient.Response.Failure -> {
+                    showExploreError("Unable to reach server. Check Wi-Fi / XAMPP and tap Retry.")
+                }
+            }
+        }
+    }
+
+    private fun showExploreError(message: String) {
+        findViewById<TextView>(R.id.exploreDestinationsSubtitle).text = "Offline or server unavailable"
+        findViewById<TextView>(R.id.exploreErrorText).text = message
+        findViewById<View>(R.id.exploreErrorBox).visibility = View.VISIBLE
+    }
+
+    private fun renderExploreCategoryChips() {
+        val chipRow = findViewById<LinearLayout>(R.id.exploreCategoryChips)
+        chipRow.removeAllViews()
+
+        val categories = listOf("") + allDestinations
+            .map { it.category.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .sorted()
+
+        val density = resources.displayMetrics.density
+        val padH = (14 * density).toInt()
+        val padV = (7 * density).toInt()
+        val marginEnd = (8 * density).toInt()
+
+        for (cat in categories) {
+            val isSelected = selectedExploreCategory == cat
+            val label = if (cat.isEmpty()) "All (${allDestinations.size})" else cat
+            val chip = TextView(this).apply {
+                text = label
+                textSize = 12.5f
+                setTypeface(null, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(Color.parseColor(if (isSelected) "#FFFFFF" else "#334155"))
+                setPadding(padH, padV, padH, padV)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 999f * density
+                    setColor(Color.parseColor(if (isSelected) "#0F766E" else "#F1F5F9"))
+                    if (!isSelected) {
+                        setStroke((1 * density).toInt(), Color.parseColor("#CBD5E1"))
+                    }
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(0, 0, marginEnd, 0) }
+                setOnClickListener {
+                    selectedExploreCategory = cat
+                    renderExploreCategoryChips()
+                    renderExploreDestinations()
+                }
+            }
+            chipRow.addView(chip)
+        }
+    }
+
+    private fun renderExploreDestinations() {
+        val container = findViewById<LinearLayout>(R.id.exploreDestinationsContainer)
+        container.removeAllViews()
+
+        val query = exploreSearchQuery.lowercase()
+        val filtered = allDestinations.filter { dest ->
+            val catOk = selectedExploreCategory.isEmpty() || dest.category.equals(selectedExploreCategory, ignoreCase = true)
+            val queryOk = query.isEmpty() ||
+                dest.name.lowercase().contains(query) ||
+                dest.category.lowercase().contains(query) ||
+                dest.searchTags.lowercase().contains(query) ||
+                dest.overview.lowercase().contains(query)
+            catOk && queryOk
+        }
+
+        if (filtered.isEmpty() && exploreDestinationsLoaded) {
+            val emptyView = TextView(this).apply {
+                text = "No matching destinations found."
+                textSize = 14f
+                setTextColor(Color.parseColor("#64748B"))
+                setPadding(0, (16 * resources.displayMetrics.density).toInt(), 0, (8 * resources.displayMetrics.density).toInt())
+            }
+            container.addView(emptyView)
+            return
+        }
+
+        val inflater = LayoutInflater.from(this)
+        for (dest in filtered) {
+            val card = inflater.inflate(R.layout.item_destination_card, container, false)
+            card.findViewById<TextView>(R.id.destCategoryBadge).text =
+                dest.category.ifBlank { "Destination" }
+            card.findViewById<TextView>(R.id.destName).text = dest.name
+            card.findViewById<TextView>(R.id.destOverview).text =
+                dest.overview.ifBlank { "Tap to view details, timings, and travel routes." }
+            card.setOnClickListener { showDestinationDialog(dest) }
+            container.addView(card)
+        }
+    }
+
+    private fun showDestinationDialog(dest: Destination) {
+        val details = buildString {
+            if (dest.category.isNotBlank()) append("Category: ${dest.category}\n\n")
+            if (dest.overview.isNotBlank()) append("${dest.overview}\n\n")
+            if (dest.timings.isNotBlank()) append("Timings: ${dest.timings}\n")
+            if (dest.entryFee.isNotBlank()) append("Entry Fee: ${dest.entryFee}\n")
+            if (dest.bestTimeToVisit.isNotBlank()) append("Best Time: ${dest.bestTimeToVisit}\n")
+            if (dest.howToReach.isNotBlank()) append("\nHow to Reach:\n${dest.howToReach}\n")
+            if (dest.thingsToDo.isNotBlank()) append("\nThings to Do:\n${dest.thingsToDo}\n")
+            if (dest.safetyTips.isNotBlank()) append("\nSafety Tips:\n${dest.safetyTips}\n")
+            if (dest.nearbyAttractions.isNotBlank()) append("\nNearby:\n${dest.nearbyAttractions}")
+        }.trim()
+
+        AlertDialog.Builder(this)
+            .setTitle(dest.name)
+            .setMessage(details.ifBlank { "Verified Chennai destination." })
+            .setPositiveButton("Ask Semmozhi") { _, _ ->
+                startActivity(
+                    Intent(this, AskSemmozhiActivity::class.java)
+                        .putExtra("EXTRA_INITIAL_QUERY", "Tell me about ${dest.name}")
+                )
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 }
