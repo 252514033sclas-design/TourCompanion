@@ -1,0 +1,18 @@
+env:
+  contexts:
+    - name: TourCompanion-Local
+      urls:
+        - http://localhost/tourcompanion/
+        - http://localhost/tourcompanion/api/destinations.php?city=Chennai
+      includePaths:
+        - http://localhost/tourcompanion/.*
+jobs:
+  - type: spider
+    parameters:
+      maxDuration: 2
+  - type: passiveScan-wait
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: ./tests/zap/report
+      reportFile: zap-report.html
