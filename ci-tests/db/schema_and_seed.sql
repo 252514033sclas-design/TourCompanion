@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS users (
   name VARCHAR(120) NOT NULL,
   email VARCHAR(190) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
-  preferred_language VARCHAR(10) NOT NULL DEFAULT 'en',
+  language VARCHAR(10) NOT NULL DEFAULT 'en',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -153,7 +153,7 @@ CREATE TABLE IF NOT EXISTS transport_transfers (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Seed CI test user (password: password)
-INSERT INTO users (id, name, email, password_hash, preferred_language) VALUES
+INSERT INTO users (id, name, email, password_hash, language) VALUES
 (1, 'CI Test Traveller', 'ci.tester@semmozhi.test', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'en');
 
 -- Seed verified Chennai destinations

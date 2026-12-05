@@ -189,17 +189,30 @@ jobs:
             --tests "com.example.tourcompanion.ExampleUnitTest" \
             --no-daemon
 
+      - name: Check KVM hardware acceleration for Android Emulator
+        id: kvm
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No /dev/kvm on ubuntu-latest runner; skipping emulator boot so Appium tests remain NOT EXECUTED."
+          fi
+
       - name: Setup Node.js 20 & Appium
+        if: steps.kvm.outputs.available == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
       - name: Install Appium & UiAutomator2 driver
+        if: steps.kvm.outputs.available == 'true'
         run: |
           npm install -g appium
           appium driver install uiautomator2
 
       - name: Setup Python 3.12 & Appium client
+        if: steps.kvm.outputs.available == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -207,10 +220,12 @@ jobs:
           cache-dependency-path: ci-tests/appium/requirements.txt
 
       - name: Install Appium Python dependencies
+        if: steps.kvm.outputs.available == 'true'
         run: pip install -r ci-tests/appium/requirements.txt
 
-      - name: Run Appium tests on Android Emulator (API 33)
+      - name: Run Appium tests on Android Emulator (API 29)
         id: appium
+        if: steps.kvm.outputs.available == 'true'
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
