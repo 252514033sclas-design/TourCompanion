@@ -1,11 +1,11 @@
 import React, { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { LogIn } from 'lucide-react'
-import { Button, Card, Input } from '../components/ui'
+import AuthShell from '../components/AuthShell'
+import { Button, Input } from '../components/ui'
 import { extractApiError } from '../services/apiClient'
 import { useAuth } from '../store/AuthContext'
 import { useToast } from '../store/ToastContext'
-import semmozhiAvatar from '../assets/semmozhi.png'
 
 export default function LoginPage() {
   const { login, isAuthenticated, isLoading } = useAuth()
@@ -45,19 +45,8 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <Card className="w-full max-w-md p-7 space-y-6">
-        <div className="text-center space-y-2">
-          <img
-            src={semmozhiAvatar}
-            alt="Semmozhi"
-            className="w-16 h-16 rounded-full mx-auto border-2 border-teal-200 bg-teal-50 object-cover"
-          />
-          <h1 className="text-2xl font-bold text-slate-900">Welcome back</h1>
-          <p className="text-sm text-slate-600">Sign in with your TourCompanion account</p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
+    <AuthShell title="Welcome back" subtitle="Sign in with your TourCompanion account">
+      <form onSubmit={handleSubmit} className="space-y-4">
           <Input
             id="email"
             type="email"
@@ -94,7 +83,6 @@ export default function LoginPage() {
             Create one
           </Link>
         </p>
-      </Card>
-    </div>
+    </AuthShell>
   )
 }
