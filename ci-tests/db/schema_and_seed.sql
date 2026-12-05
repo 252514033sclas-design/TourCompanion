@@ -192,9 +192,9 @@ INSERT INTO useful_phrases (language, category, phrase, meaning) VALUES
 ('hi', 'Greetings', 'Namaste (नमस्ते)', 'Hello'),
 ('en', 'Transport', 'How much to Marina Beach?', 'Asking fare politely');
 
-INSERT INTO transport_agencies (agency_id, agency_name, mode) VALUES
-('69', 'Metropolitan Transport Corporation', 'bus'),
-('CMRL', 'Chennai Metro Rail Limited', 'metro');
+INSERT INTO transport_agencies (agency_id, agency_name) VALUES
+('69', 'Metropolitan Transport Corporation'),
+('CMRL', 'Chennai Metro Rail Limited');
 
 INSERT INTO transport_stops (stop_id, stop_code, stop_name, stop_lat, stop_lon) VALUES
 ('CEN', 'CEN', 'MGR Chennai Central', 13.0827000, 80.2707000),
