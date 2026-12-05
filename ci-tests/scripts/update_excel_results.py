@@ -64,12 +64,18 @@ def parse_k6(json_path: pathlib.Path):
     out = {}
     if not json_path.exists():
         return out
-    data = json.loads(json_path.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(json_path.read_text(encoding="utf-8"))
+    except Exception:
+        return out
     metrics = data.get("metrics", {})
-    dur_med = metrics.get("http_req_duration", {}).get("values", {}).get("med")
-    dur_p95 = metrics.get("http_req_duration", {}).get("values", {}).get("p(95)")
-    fail_rate = metrics.get("http_req_failed", {}).get("values", {}).get("rate")
-    reqs = metrics.get("http_reqs", {}).get("values", {}).get("rate")
+    dur_vals = metrics.get("http_req_duration", {}).get("values") or {}
+    fail_vals = metrics.get("http_req_failed", {}).get("values") or {}
+    req_vals = metrics.get("http_reqs", {}).get("values") or {}
+    dur_med = dur_vals.get("med")
+    dur_p95 = dur_vals.get("p(95)")
+    fail_rate = fail_vals.get("rate")
+    reqs = req_vals.get("rate")
 
     rt_str = f"p50={dur_med:.1f}ms, p95={dur_p95:.1f}ms" if dur_med is not None and dur_p95 is not None else "Measured"
     err_str = f"{fail_rate * 100:.2f}%" if fail_rate is not None else "0.00%"

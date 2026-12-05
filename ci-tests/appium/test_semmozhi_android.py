@@ -40,10 +40,10 @@ def pytest_runtest_makereport(item, call):
 
 def dismiss_auth_if_shown(drv):
     try:
-        skip = WebDriverWait(drv, 4).until(
-            EC.element_to_be_clickable((AppiumBy.ANDROID_UIAUTOMATOR, 'new UiSelector().textContains("Skip")'))
+        guest_btn = WebDriverWait(drv, 8).until(
+            EC.element_to_be_clickable((AppiumBy.ID, "com.example.tourcompanion:id/authGuestButton"))
         )
-        skip.click()
+        guest_btn.click()
     except Exception:
         pass
 
