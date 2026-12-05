@@ -1,5 +1,5 @@
 -- TourCompanion / Semmozhi CI Test Database Schema & Seed Data
--- Used strictly in GitHub Actions (tourcompanion_test)
+-- Matches exact production PHP backend expectations (tourcompanion_test)
 
 CREATE TABLE IF NOT EXISTS users (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -76,61 +76,83 @@ CREATE TABLE IF NOT EXISTS query_logs (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NULL,
   question TEXT NOT NULL,
-  intent VARCHAR(80) NULL,
+  answer TEXT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS transport_agencies (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  agency_code VARCHAR(30) NOT NULL UNIQUE,
-  agency_name VARCHAR(120) NOT NULL,
-  mode VARCHAR(40) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  agency_id VARCHAR(30) NOT NULL,
+  agency_name VARCHAR(150) NOT NULL,
+  agency_url VARCHAR(255) DEFAULT NULL,
+  agency_timezone VARCHAR(50) DEFAULT 'Asia/Kolkata',
+  agency_phone VARCHAR(50) DEFAULT NULL,
+  agency_lang VARCHAR(10) DEFAULT NULL,
+  agency_fare_url VARCHAR(255) DEFAULT NULL,
+  agency_email VARCHAR(100) DEFAULT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (agency_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS transport_stops (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  stop_code VARCHAR(60) NULL,
-  stop_name VARCHAR(150) NOT NULL,
-  mode VARCHAR(40) NOT NULL DEFAULT 'bus',
-  latitude DECIMAL(10,7) NULL,
-  longitude DECIMAL(10,7) NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  stop_id VARCHAR(50) NOT NULL,
+  stop_name VARCHAR(200) NOT NULL,
+  stop_lat DECIMAL(10,7) NOT NULL,
+  stop_lon DECIMAL(10,7) NOT NULL,
+  stop_desc VARCHAR(255) DEFAULT NULL,
+  zone_id VARCHAR(50) DEFAULT NULL,
+  location_type INT NOT NULL DEFAULT 0,
+  parent_station VARCHAR(50) DEFAULT NULL,
+  platform_code VARCHAR(20) DEFAULT NULL,
+  stop_code VARCHAR(20) DEFAULT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (stop_id),
+  KEY idx_stops_lat_lon (stop_lat, stop_lon),
+  KEY idx_stops_name (stop_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS transport_stop_aliases (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  stop_id INT NOT NULL,
+  stop_id VARCHAR(50) NOT NULL,
   alias VARCHAR(150) NOT NULL,
-  FOREIGN KEY (stop_id) REFERENCES transport_stops(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  FOREIGN KEY (stop_id) REFERENCES transport_stops(stop_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS transport_routes (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  route_number VARCHAR(50) NOT NULL,
-  route_name VARCHAR(180) NOT NULL,
-  mode VARCHAR(40) NOT NULL,
-  agency_id INT NULL,
-  origin_name VARCHAR(150) NULL,
-  destination_name VARCHAR(150) NULL,
-  frequency_min INT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  route_id VARCHAR(50) NOT NULL,
+  agency_id VARCHAR(30) DEFAULT NULL,
+  route_short_name VARCHAR(50) NOT NULL,
+  route_long_name VARCHAR(255) NOT NULL,
+  route_type INT NOT NULL,
+  route_desc VARCHAR(100) DEFAULT NULL,
+  route_color VARCHAR(10) DEFAULT NULL,
+  route_text_color VARCHAR(10) DEFAULT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (route_id),
+  KEY idx_routes_agency (agency_id),
+  KEY idx_routes_short_name (route_short_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS transport_route_stops (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  route_id INT NOT NULL,
-  stop_id INT NOT NULL,
+  route_id VARCHAR(50) NOT NULL,
+  stop_id VARCHAR(50) NOT NULL,
   stop_sequence INT NOT NULL,
-  FOREIGN KEY (route_id) REFERENCES transport_routes(id) ON DELETE CASCADE,
-  FOREIGN KEY (stop_id) REFERENCES transport_stops(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  FOREIGN KEY (route_id) REFERENCES transport_routes(route_id) ON DELETE CASCADE,
+  FOREIGN KEY (stop_id) REFERENCES transport_stops(stop_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS transport_transfers (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  from_route_id INT NOT NULL,
-  to_route_id INT NOT NULL,
-  transfer_stop_id INT NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  from_stop_id VARCHAR(50) NOT NULL,
+  to_stop_id VARCHAR(50) NOT NULL,
+  from_route_id VARCHAR(50) DEFAULT NULL,
+  to_route_id VARCHAR(50) DEFAULT NULL,
+  transfer_type INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Seed CI test user (password: Test@12345)
+-- Seed CI test user (password: password)
 INSERT INTO users (id, name, email, password_hash, preferred_language) VALUES
 (1, 'CI Test Traveller', 'ci.tester@semmozhi.test', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'en');
 
@@ -147,7 +169,7 @@ INSERT INTO destinations (id, name, city, area, category, search_tags, overview,
 (9, 'Phoenix Marketcity', 'Chennai', 'Velachery', 'Shopping Mall', 'phoenix,velachery,mall,shopping', 'Large lifestyle shopping mall in South Chennai.', '10:00 AM - 10:00 PM', 'Free entry', 'Evening', 'MTC Bus 21G or MRTS to Velachery', 'Guindy Metro', 'Velachery Checkpost', 'Shopping, food court, events', 'Plan extra travel time in peak hours', 'Guindy National Park', 12.9916000, 80.2166000, 1),
 (10, 'Guindy National Park', 'Chennai', 'Guindy', 'Eco Park', 'guindy,park,deer,nature', 'Protected urban national park inside Chennai.', '9:00 AM - 5:30 PM (Closed Tuesday)', 'INR 20', 'Morning', 'CMRL Blue Line to Guindy / Little Mount', 'Guindy Metro', 'Guindy', 'Nature walk, Children Park', 'Do not feed wild animals', 'Birla Planetarium', 13.0050000, 80.2377000, 1),
 (11, 'Adyar Eco Park', 'Chennai', 'Adyar', 'Eco Park', 'tholkappia poonga,adyar,eco park,wetland', 'Restored urban wetland and coastal ecosystem park.', '9:30 AM - 4:30 PM (Prior booking)', 'INR 20', 'Morning', 'MTC Bus to Adyar / Mandaveli', 'Greenways Road MRTS', 'Adyar', 'Guided eco trail', 'Pre-book entry slot online', 'Broken Bridge', 13.0165000, 80.2667000, 1),
-(12, 'Elliot\'s Beach', 'Chennai', 'Besant Nagar', 'Beach', 'elliots,besant nagar,bessie,beach', 'Clean, relaxed neighborhood beach in Besant Nagar.', 'Open 24 hours', 'Free', 'Sunset', 'MTC Bus 29C / 5E to Besant Nagar', 'Indira Nagar MRTS', 'Besant Nagar', 'Beach walk, cafes, Karl Schmidt Memorial', 'Avoid unlit areas late at night', 'Ashtalakshmi Temple', 12.9989000, 80.2718000, 1);
+(12, "Elliot's Beach", 'Chennai', 'Besant Nagar', 'Beach', 'elliots,besant nagar,bessie,beach', 'Clean, relaxed neighborhood beach in Besant Nagar.', 'Open 24 hours', 'Free', 'Sunset', 'MTC Bus 29C / 5E to Besant Nagar', 'Indira Nagar MRTS', 'Besant Nagar', 'Beach walk, cafes, Karl Schmidt Memorial', 'Avoid unlit areas late at night', 'Ashtalakshmi Temple', 12.9989000, 80.2718000, 1);
 
 INSERT INTO destination_aliases (destination_id, alias, language) VALUES
 (1, 'marina', 'en'),
@@ -170,31 +192,33 @@ INSERT INTO useful_phrases (language, category, phrase, meaning) VALUES
 ('hi', 'Greetings', 'Namaste (नमस्ते)', 'Hello'),
 ('en', 'Transport', 'How much to Marina Beach?', 'Asking fare politely');
 
-INSERT INTO transport_agencies (id, agency_code, agency_name, mode) VALUES
-(1, 'MTC', 'Metropolitan Transport Corporation', 'bus'),
-(2, 'CMRL', 'Chennai Metro Rail Limited', 'metro');
+INSERT INTO transport_agencies (agency_id, agency_name, mode) VALUES
+('69', 'Metropolitan Transport Corporation', 'bus'),
+('CMRL', 'Chennai Metro Rail Limited', 'metro');
 
-INSERT INTO transport_stops (id, stop_code, stop_name, mode, latitude, longitude) VALUES
-(1, 'CEN', 'MGR Chennai Central', 'metro', 13.0827000, 80.2707000),
-(2, 'EGM', 'Chennai Egmore', 'metro', 13.0732000, 80.2609000),
-(3, 'GUI', 'Guindy', 'metro', 13.0067000, 80.2206000),
-(4, 'MAA', 'Chennai Airport', 'metro', 12.9941000, 80.1709000),
-(5, 'MAR', 'Marina Beach', 'bus', 13.0500000, 80.2824000),
-(6, 'TNG', 'T. Nagar', 'bus', 13.0418000, 80.2341000);
+INSERT INTO transport_stops (stop_id, stop_code, stop_name, stop_lat, stop_lon) VALUES
+('CEN', 'CEN', 'MGR Chennai Central', 13.0827000, 80.2707000),
+('EGM', 'EGM', 'Chennai Egmore', 13.0732000, 80.2609000),
+('GUI', 'GUI', 'Guindy', 13.0067000, 80.2206000),
+('MAA', 'MAA', 'Chennai Airport', 12.9941000, 80.1709000),
+('MAR', 'MAR', 'Marina Beach', 13.0500000, 80.2824000),
+('TNG', 'TNG', 'T. Nagar', 13.0418000, 80.2341000);
 
 INSERT INTO transport_stop_aliases (stop_id, alias) VALUES
-(1, 'Chennai Central'),
-(1, 'MGR Central'),
-(4, 'Airport'),
-(4, 'Meenambakkam');
+('CEN', 'Chennai Central'),
+('CEN', 'MGR Central'),
+('CEN', 'Central'),
+('MAA', 'Airport'),
+('MAA', 'Meenambakkam'),
+('MAR', 'Marina');
 
-INSERT INTO transport_routes (id, route_number, route_name, mode, agency_id, origin_name, destination_name, frequency_min) VALUES
-(1, 'BLUE', 'CMRL Blue Line (Central - Airport)', 'metro', 2, 'MGR Chennai Central', 'Chennai Airport', 8),
-(2, '27D', 'MTC 27D (Central - Marina Beach)', 'bus', 1, 'MGR Chennai Central', 'Marina Beach', 15),
-(3, '23C', 'MTC 23C (Egmore - T. Nagar)', 'bus', 1, 'Chennai Egmore', 'T. Nagar', 12),
-(4, 'YELLOW', 'CMRL Yellow Line (Corridor 4)', 'metro', 2, 'Lighthouse', 'Poonamallee', 10);
+INSERT INTO transport_routes (route_id, agency_id, route_short_name, route_long_name, route_type) VALUES
+('CMRL-BLUE', 'CMRL', 'BLUE', 'CMRL Blue Line (Central - Airport)', 1),
+('MTC-27D', '69', '27D', 'MTC 27D (Central - Marina Beach)', 3),
+('MTC-23C', '69', '23C', 'MTC 23C (Egmore - T. Nagar)', 3),
+('CMRL-YELLOW', 'CMRL', 'YELLOW', 'CMRL Yellow Line (Corridor 4)', 1);
 
 INSERT INTO transport_route_stops (route_id, stop_id, stop_sequence) VALUES
-(1, 1, 1), (1, 3, 2), (1, 4, 3),
-(2, 1, 1), (2, 5, 2),
-(3, 2, 1), (3, 6, 2);
+('CMRL-BLUE', 'CEN', 1), ('CMRL-BLUE', 'GUI', 2), ('CMRL-BLUE', 'MAA', 3),
+('MTC-27D', 'CEN', 1), ('MTC-27D', 'MAR', 2),
+('MTC-23C', 'EGM', 1), ('MTC-23C', 'TNG', 2);

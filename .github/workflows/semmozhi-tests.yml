@@ -157,7 +157,7 @@ jobs:
   android-and-appium:
     name: Android Build + Unit Tests + Emulator + Appium
     needs: prepare
-    runs-on: ubuntu-latest
+    runs-on: macos-14
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -216,9 +216,9 @@ jobs:
         with:
           api-level: 33
           target: default
-          arch: x86_64
+          arch: arm64-v8a
           profile: pixel_6
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          emulator-options: -no-snapshot-save -no-window -noaudio -no-boot-anim
           disable-animations: true
           script: |
             mkdir -p ci-tests/reports/appium

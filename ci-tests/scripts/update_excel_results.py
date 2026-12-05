@@ -243,7 +243,12 @@ def main():
         for c_idx, val in enumerate(row, start=1):
             summary_ws.cell(row=r_idx, column=c_idx, value=val)
 
-    wb.save(EXCEL_PATH)
+    try:
+        wb.save(EXCEL_PATH)
+    except Exception as exc:
+        import traceback
+        traceback.print_exc()
+        raise SystemExit(f"Failed to save {EXCEL_PATH}: {exc}")
 
     total_automated = c_sel["automated"] + c_app["automated"] + c_load["automated"] + c_vuln["automated"]
     total_manual = totals[2] - total_automated
