@@ -18,8 +18,8 @@ import java.util.concurrent.TimeUnit
 class TransportApiClient(private val baseUrl: String = AppConfig.BASE_URL) {
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
+        .connectTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
         .build()
 
     sealed class Response<out T> {

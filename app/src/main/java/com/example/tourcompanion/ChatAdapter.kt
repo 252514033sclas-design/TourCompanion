@@ -129,12 +129,13 @@ class ChatAdapter(
                 cardView.findViewById<TextView>(R.id.richCardTitle).text = card.title
 
                 val metaContainer = cardView.findViewById<LinearLayout>(R.id.richCardMetaContainer)
+                val labels = localizedCardLabels(card.language)
                 val metaRows = listOfNotNull(
-                    card.bestOption?.takeIf { it.isNotBlank() }?.let { "Best option" to it },
-                    card.totalBuses?.takeIf { it.isNotBlank() }?.let { "Total buses" to it },
-                    card.estimatedTime?.takeIf { it.isNotBlank() }?.let { "Estimated time (approx.)" to it },
-                    card.estimatedFare?.takeIf { it.isNotBlank() }?.let { "Estimated fare (approx.)" to it },
-                    card.finalWalk?.takeIf { it.isNotBlank() }?.let { "Final walk distance" to it }
+                    card.bestOption?.takeIf { it.isNotBlank() }?.let { labels.bestOption to it },
+                    card.totalBuses?.takeIf { it.isNotBlank() }?.let { labels.totalBuses to it },
+                    card.estimatedTime?.takeIf { it.isNotBlank() }?.let { labels.estimatedTime to it },
+                    card.estimatedFare?.takeIf { it.isNotBlank() }?.let { labels.estimatedFare to it },
+                    card.finalWalk?.takeIf { it.isNotBlank() }?.let { labels.finalWalk to it }
                 )
                 if (metaRows.isNotEmpty()) {
                     metaContainer.visibility = View.VISIBLE
@@ -221,7 +222,12 @@ class ChatAdapter(
 
                 val footnoteView = cardView.findViewById<TextView>(R.id.richCardFootnote)
                 if (!card.footnote.isNullOrBlank()) {
-                    footnoteView.text = card.footnote
+                    val localizedFootnote = when (card.language) {
+                        "ta" -> if (card.footnote == "Distances are straight-line estimates.") "தூரங்கள் நேர்கோட்டு மதிப்பீடுகள்." else card.footnote
+                        "hi" -> if (card.footnote == "Distances are straight-line estimates.") "दूरियां सीधी रेखा के अनुमान हैं।" else card.footnote
+                        else -> card.footnote
+                    }
+                    footnoteView.text = localizedFootnote
                     footnoteView.visibility = View.VISIBLE
                 } else {
                     footnoteView.visibility = View.GONE
@@ -303,4 +309,36 @@ private fun formatSemmozhiText(raw: String, primaryColor: Int): CharSequence {
         if (idx < lines.lastIndex) sb.append("\n")
     }
     return sb
+}
+
+private data class CardLabels(
+    val bestOption: String,
+    val totalBuses: String,
+    val estimatedTime: String,
+    val estimatedFare: String,
+    val finalWalk: String
+)
+
+private fun localizedCardLabels(language: String): CardLabels = when (language) {
+    "ta" -> CardLabels(
+        bestOption = "சிறந்த வழி",
+        totalBuses = "மொத்த பேருந்துகள்",
+        estimatedTime = "மதிப்பிடப்பட்ட நேரம் (தோராயம்)",
+        estimatedFare = "மதிப்பிடப்பட்ட கட்டணம் (தோராயம்)",
+        finalWalk = "இறுதி நடை தூரம்"
+    )
+    "hi" -> CardLabels(
+        bestOption = "सर्वोत्तम विकल्प",
+        totalBuses = "कुल बसें",
+        estimatedTime = "अनुमानित समय (लगभग)",
+        estimatedFare = "अनुमानित किराया (लगभग)",
+        finalWalk = "अंतिम पैदल दूरी"
+    )
+    else -> CardLabels(
+        bestOption = "Best option",
+        totalBuses = "Total buses",
+        estimatedTime = "Estimated time (approx.)",
+        estimatedFare = "Estimated fare (approx.)",
+        finalWalk = "Final walk distance"
+    )
 }

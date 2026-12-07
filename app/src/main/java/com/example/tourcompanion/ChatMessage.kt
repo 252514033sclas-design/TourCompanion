@@ -37,7 +37,8 @@ data class RichCardData(
     val estimatedTime: String? = null,
     val estimatedFare: String? = null,
     val finalWalk: String? = null,
-    val footnote: String? = null
+    val footnote: String? = null,
+    val language: String = "en"
 )
 
 enum class StepKind { WALK, BUS, CHANGE, METRO, ARRIVE, INFO }

@@ -24,7 +24,33 @@ class AnswerRepository(
     private val location: AppLocationManager = AppServices.locationProvider(context.applicationContext)
 ) {
 
+    enum class Source { BACKEND, LOCAL, SMALL_TALK, NONE, TRANSPORT }
+
+    data class Answer(
+        val text: String,
+        val source: Source,
+        val pendingDestination: String? = null,
+        val needsOriginPrompt: Boolean = false
+    )
+
+    data class RouteContext(
+        val origin: String?,
+        val destination: String,
+        val busCount: Int,
+        val hasMetro: Boolean,
+        val estimatedMinutes: Int?,
+        val estimatedFare: String?
+    )
+
     companion object {
+        @Volatile
+        var lastRouteContext: RouteContext? = null
+            private set
+
+        fun clearRouteContext() {
+            lastRouteContext = null
+        }
+
         const val DESTINATION_OFFLINE_MESSAGE = "Destination details require a connection to the travel database."
         const val EMERGENCY_RESPONSE = "If you are facing an emergency in India, call 112 or seek help from nearby authorities or trusted people."
         const val NEARBY_ATTRACTIONS_UNAVAILABLE = "To find attractions near you, Semmozhi needs your location. Please grant location access to see nearby places."
@@ -39,10 +65,6 @@ class AnswerRepository(
         fun namedOriginRoutingLimitationMessage(targetName: String, originName: String): String =
             "I can identify $targetName, but Semmozhi can't calculate a route from $originName yet. Your phone's current location is used only for distance estimates."
     }
-
-    enum class Source { BACKEND, LOCAL, SMALL_TALK, NONE, TRANSPORT }
-
-    data class Answer(val text: String, val source: Source)
 
     private val appContext = context.applicationContext
 
@@ -113,6 +135,55 @@ class AnswerRepository(
             )
         }
 
+        // 1d. FOLLOW-UP ROUTE QUESTIONS (Fare, Duration, Return Trip)
+        val lowerQ = trimmed.lowercase(Locale.ROOT)
+        val routeCtx = lastRouteContext
+        if (routeCtx != null) {
+            val isFareFollowUp = Regex("\\b(?:how much|cost|fare|ticket|price|charges?)\\b", RegexOption.IGNORE_CASE).containsMatchIn(lowerQ)
+            val isTimeFollowUp = Regex("\\b(?:how long|duration|how much time|take to reach|travel time)\\b", RegexOption.IGNORE_CASE).containsMatchIn(lowerQ)
+            val isReturnFollowUp = Regex("\\b(?:return trip|return route|come back|way back|return)\\b", RegexOption.IGNORE_CASE).containsMatchIn(lowerQ)
+
+            if (isFareFollowUp) {
+                val fareText = buildFareFollowUp(routeCtx)
+                return Answer(fareText, Source.LOCAL)
+            }
+            if (isTimeFollowUp) {
+                val timeText = buildTimeFollowUp(routeCtx)
+                return Answer(timeText, Source.LOCAL)
+            }
+            if (isReturnFollowUp) {
+                val orig = routeCtx.origin
+                val dest = routeCtx.destination
+                if (!orig.isNullOrBlank()) {
+                    val offlineRet = OfflineTransitGraph.findRoute(dest, orig)
+                    if (offlineRet != null) {
+                        lastRouteContext = RouteContext(
+                            origin = dest,
+                            destination = orig,
+                            busCount = offlineRet.legs.count { it.mode == "Bus" },
+                            hasMetro = offlineRet.legs.any { it.mode == "Metro" },
+                            estimatedMinutes = offlineRet.estimatedMinutes,
+                            estimatedFare = offlineRet.estimatedFareRange
+                        )
+                        return Answer(OfflineTransitGraph.formatOfflineRouteAnswer(offlineRet), Source.TRANSPORT)
+                    }
+                    val retIntent = TransportIntent(
+                        subIntent = TransportSubIntent.TRANSPORT_ROUTE_SEARCH,
+                        origin = dest,
+                        destination = orig
+                    )
+                    val retAns = local.processTransportQuery(retIntent, transport, userLat, userLon)
+                    return Answer(retAns, Source.TRANSPORT)
+                }
+                return Answer(
+                    "Tell me where you want to return to from ${routeCtx.destination} (for example: Chennai Central, Egmore, or T. Nagar).",
+                    Source.TRANSPORT,
+                    pendingDestination = routeCtx.destination,
+                    needsOriginPrompt = true
+                )
+            }
+        }
+
         // 2. TRANSPORT INTENTS (Deterministic transit GTFS / dynamic MTC scheduled timing)
         if (classification.intent == TravelIntent.TRANSPORT_NEARBY ||
             classification.intent == TravelIntent.TRANSPORT_ROUTE_SEARCH ||
@@ -126,23 +197,64 @@ class AnswerRepository(
                 transportIntent.origin == null && !transportIntent.destination.isNullOrBlank()
             ) {
                 if ((lat == null || lon == null) && location.hasLocationPermission() && location.isLocationEnabled()) {
-                    val fresh = location.getFreshCoordinates(timeoutMs = 8000L) ?: location.getLastKnownCoordinates()
+                    val fresh = location.getFreshCoordinates(timeoutMs = 4000L) ?: location.getLastKnownCoordinates()
                     if (fresh != null && AppLocationManager.isValidCoordinate(fresh.first, fresh.second)) {
                         lat = fresh.first
                         lon = fresh.second
                     }
                 }
                 if (lat == null || lon == null || !AppLocationManager.isValidCoordinate(lat, lon)) {
-                    return Answer(QueryProcessor.TRANSPORT_LOCATION_REQUIRED_MESSAGE, Source.TRANSPORT)
+                    val cleanDest = NameFormatter.clean(transportIntent.destination)
+                    return Answer(
+                        text = "Where are you starting from? Pick a hub below or use your GPS location to get to $cleanDest.",
+                        source = Source.TRANSPORT,
+                        pendingDestination = cleanDest,
+                        needsOriginPrompt = true
+                    )
                 }
             }
 
-            val transportAnswer = local.processTransportQuery(
+            val tStart = System.currentTimeMillis()
+            var transportAnswer = local.processTransportQuery(
                 intent = transportIntent,
                 repository = transport,
                 userLat = lat,
                 userLon = lon
             )
+            val gtfsMs = System.currentTimeMillis() - tStart
+
+            // Offline / fast corridor fallback if backend DB unreachable or no match
+            if (transportIntent.subIntent == TransportSubIntent.TRANSPORT_ROUTE_SEARCH &&
+                (transportAnswer.contains("can't access", ignoreCase = true) ||
+                 transportAnswer.contains("unavailable", ignoreCase = true) ||
+                 transportAnswer.contains("no routes matching", ignoreCase = true))
+            ) {
+                val offlineRoute = OfflineTransitGraph.findRoute(transportIntent.origin, transportIntent.destination)
+                if (offlineRoute != null) {
+                    transportAnswer = OfflineTransitGraph.formatOfflineRouteAnswer(offlineRoute)
+                }
+            }
+
+            Log.d("SemmozhiTiming", "Stage=GTFS_SEARCH | Elapsed=${gtfsMs}ms | Origin=${transportIntent.origin} | Dest=${transportIntent.destination}")
+
+            if (transportIntent.subIntent == TransportSubIntent.TRANSPORT_ROUTE_SEARCH &&
+                !transportIntent.destination.isNullOrBlank() &&
+                !transportAnswer.contains("no routes matching", ignoreCase = true) &&
+                !transportAnswer.contains("can't access", ignoreCase = true)
+            ) {
+                val busMatches = Regex("\\bBus\\s+[A-Za-z0-9]+", RegexOption.IGNORE_CASE).findAll(transportAnswer).count()
+                val hasMetro = transportAnswer.contains("Metro", ignoreCase = true)
+                val estTime = Regex("~(\\d+)\\s*mins").find(transportAnswer)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                val estFare = Regex("(₹[0-9–-]+\\s*\\(approx\\.\\))").find(transportAnswer)?.groupValues?.getOrNull(1)
+                lastRouteContext = RouteContext(
+                    origin = transportIntent.origin?.let { NameFormatter.clean(it) },
+                    destination = NameFormatter.clean(transportIntent.destination),
+                    busCount = busMatches.coerceAtLeast(if (hasMetro) 0 else 1),
+                    hasMetro = hasMetro,
+                    estimatedMinutes = estTime,
+                    estimatedFare = estFare
+                )
+            }
             return Answer(transportAnswer, Source.TRANSPORT)
         }
 
@@ -397,6 +509,41 @@ class AnswerRepository(
             Regex("\\bparks?\\b").containsMatchIn(lower) -> "Park"
             Regex("\\bchurch(?:es)?\\b").containsMatchIn(lower) -> "Church"
             else -> null
+        }
+    }
+
+    private fun buildFareFollowUp(ctx: RouteContext): String {
+        val routeLabel = if (!ctx.origin.isNullOrBlank()) "${ctx.origin} → ${ctx.destination}" else ctx.destination
+        if (!ctx.estimatedFare.isNullOrBlank()) {
+            return "For $routeLabel, the estimated fare is ${ctx.estimatedFare}.\n\n(Note: GTFS does not include exact ticket pricing; this is an approximate Chennai MTC/CMRL estimate.)"
+        }
+        val parts = mutableListOf<String>()
+        if (ctx.busCount > 0) {
+            val minBus = ctx.busCount * 10
+            val maxBus = ctx.busCount * 35
+            parts.add("MTC Bus (${ctx.busCount} leg${if (ctx.busCount > 1) "s" else ""}): approx. ₹$minBus–₹$maxBus (ordinary/deluxe)")
+        }
+        if (ctx.hasMetro) {
+            parts.add("CMRL Metro: approx. ₹10–₹50 depending on distance")
+        }
+        return if (parts.isNotEmpty()) {
+            "I don't have verified fare data for $routeLabel in the database, but a typical Chennai estimate is:\n• ${parts.joinToString("\n• ")}"
+        } else {
+            "I don't have verified fare data for this route (typical MTC bus fares are approx. ₹10–₹35 per leg)."
+        }
+    }
+
+    private fun buildTimeFollowUp(ctx: RouteContext): String {
+        val routeLabel = if (!ctx.origin.isNullOrBlank()) "${ctx.origin} → ${ctx.destination}" else ctx.destination
+        if (ctx.estimatedMinutes != null) {
+            return "Estimated travel time for $routeLabel is approx. ~${ctx.estimatedMinutes} mins (depending on Chennai traffic)."
+        }
+        val busMin = ctx.busCount * 25
+        val busMax = ctx.busCount * 40 + if (ctx.busCount > 1) 10 else 0
+        return if (ctx.hasMetro && ctx.busCount == 0) {
+            "Estimated CMRL Metro travel time for $routeLabel is approx. 15–40 mins."
+        } else {
+            "Estimated travel time for $routeLabel is approx. $busMin–$busMax mins depending on traffic and transfer wait times."
         }
     }
 

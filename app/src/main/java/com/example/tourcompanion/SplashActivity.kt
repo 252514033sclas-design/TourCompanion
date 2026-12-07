@@ -31,10 +31,11 @@ class SplashActivity : AppCompatActivity() {
         setContentView(R.layout.activity_splash)
         EdgeToEdge.apply(this, lightNavigationBar = false)
 
-        // Load the travel tips in the background while the splash is showing.
+        // Preload offline travel tips and GTFS transit index in background while splash is showing.
         val appContext = applicationContext
         Thread {
             runCatching { AppServices.queryProcessor(appContext).warmUp() }
+            runCatching { OfflineTransitGraph.warmUp() }
         }.start()
 
         handler.postDelayed(goNext, 1200)

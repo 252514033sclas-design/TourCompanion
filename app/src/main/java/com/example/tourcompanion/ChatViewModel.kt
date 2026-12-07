@@ -30,14 +30,25 @@ class ChatViewModel : ViewModel() {
     private val _spokenReplies = MutableStateFlow(true)
     val spokenReplies: StateFlow<Boolean> = _spokenReplies.asStateFlow()
 
+    private val _pendingOriginDestination = MutableStateFlow<String?>(null)
+    val pendingOriginDestination: StateFlow<String?> = _pendingOriginDestination.asStateFlow()
+
     private var currentRevealJob: Job? = null
     private var initialQueryHandled = false
     private val conversationHistory = ConversationHistory()
 
-    // In-memory LRU cache of last 20 identical queries (query + language + origin)
-    private val queryCache = object : LinkedHashMap<String, AnswerRepository.Answer>(20, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, AnswerRepository.Answer>?): Boolean =
-            size > 20
+    companion object {
+        // Shared in-memory LRU cache of last 20 identical queries (query + language + origin), clearable from Settings
+        private val sharedQueryCache = object : LinkedHashMap<String, AnswerRepository.Answer>(20, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, AnswerRepository.Answer>?): Boolean =
+                size > 20
+        }
+
+        fun clearQueryCache() {
+            synchronized(sharedQueryCache) {
+                sharedQueryCache.clear()
+            }
+        }
     }
 
     private fun buildCacheKey(query: String, originHint: String?): String =
@@ -65,9 +76,16 @@ class ChatViewModel : ViewModel() {
         val userMsgId = UUID.randomUUID().toString()
         val userMsg = ChatMessage.UserText(userMsgId, query)
         val cacheKey = buildCacheKey(query, originHint)
-        val cachedAnswer = queryCache[cacheKey]
+        val cachedAnswer = synchronized(sharedQueryCache) { sharedQueryCache[cacheKey] }
 
-        val currentList = _messages.value.filterNot { it is ChatMessage.TypingIndicator }.toMutableList()
+        val currentList = _messages.value
+            .filterNot { it is ChatMessage.TypingIndicator }
+            .map { msg ->
+                if (msg is ChatMessage.SemmozhiText && msg.isRevealing) {
+                    msg.copy(revealedText = msg.text, activeWordStart = -1, activeWordEnd = -1, isRevealing = false)
+                } else msg
+            }
+            .toMutableList()
         currentList.add(userMsg)
         if (cachedAnswer == null) {
             currentList.add(ChatMessage.TypingIndicator(stageText = "Finding nearby stops..."))
@@ -83,7 +101,7 @@ class ChatViewModel : ViewModel() {
             var stageJob: Job? = null
 
             val answer: AnswerRepository.Answer? = if (cachedAnswer != null) {
-                Log.d("SemmozhiTiming", "Cache HIT (0ms) for '$query'")
+                Log.d("SemmozhiTiming", "Query='$query' | Source=CACHE | Elapsed=0ms | Lang=${_language.value} | Origin=${originHint.orEmpty()}")
                 cachedAnswer
             } else {
                 stageJob = launch {
@@ -120,10 +138,13 @@ class ChatViewModel : ViewModel() {
 
             val isTimeoutOrBlank = answer == null || answer.text.isBlank()
             if (!isTimeoutOrBlank && cachedAnswer == null && answer != null &&
-                !answer.text.contains("require a connection", ignoreCase = true)
+                !answer.text.contains("require a connection", ignoreCase = true) &&
+                !answer.needsOriginPrompt
             ) {
-                queryCache[cacheKey] = answer
+                synchronized(sharedQueryCache) { sharedQueryCache[cacheKey] = answer }
             }
+
+            _pendingOriginDestination.value = if (answer?.needsOriginPrompt == true) answer.pendingDestination else null
 
             val semmozhiMsgId = UUID.randomUUID().toString()
             val fullText = if (isTimeoutOrBlank) {
@@ -422,7 +443,8 @@ class ChatViewModel : ViewModel() {
             estimatedTime = null,
             estimatedFare = null,
             finalWalk = finalWalkDist,
-            footnote = if (hasDistanceFootnote) "Distances are straight-line estimates." else null
+            footnote = if (hasDistanceFootnote) "Distances are straight-line estimates." else null,
+            language = _language.value
         )
     }
 

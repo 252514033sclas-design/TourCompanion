@@ -428,6 +428,44 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun showOriginHubChipsForDestination(destination: String) {
+        val chips = listOf(
+            "Chennai Central",
+            "Egmore",
+            "CMBT",
+            "Airport",
+            "T. Nagar",
+            "Use my location (GPS)"
+        )
+        renderWrappingChips(chips) { choice ->
+            if (choice == "Use my location (GPS)") {
+                val gpsQuery = "Bus or metro to $destination from my current location"
+                val hasFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val hasCoarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                if (hasFine || hasCoarse) {
+                    viewModel.sendQuery(gpsQuery, answerRepository)
+                } else {
+                    pendingGpsQuery = gpsQuery
+                    AlertDialog.Builder(this)
+                        .setTitle("Location for nearby stops")
+                        .setMessage("Semmozhi uses your location to find the nearest bus stop or metro station. It is never shared.")
+                        .setPositiveButton("Allow") { _, _ ->
+                            locationPermissionLauncher.launch(
+                                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                            )
+                        }
+                        .setNegativeButton("Choose starting point") { _, _ ->
+                            pendingGpsQuery = null
+                            showOriginHubChipsForDestination(destination)
+                        }
+                        .show()
+                }
+            } else {
+                viewModel.sendQuery("Bus or metro from $choice to $destination", answerRepository, originHint = choice)
+            }
+        }
+    }
+
     private fun saveRecentQuery(query: String) {
         val prefs = getSharedPreferences("tour_prefs", MODE_PRIVATE)
         val existing = prefs.getString("tc_recent_queries", "")?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
@@ -455,12 +493,23 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                                     }
                                 }
                             }
+                            val pendingDest = viewModel.pendingOriginDestination.value
                             val lastReply = list.lastOrNull { it is ChatMessage.SemmozhiText } as? ChatMessage.SemmozhiText
-                            if (lastReply != null && !lastReply.isRevealing) {
+                            if (!pendingDest.isNullOrBlank()) {
+                                showOriginHubChipsForDestination(pendingDest)
+                            } else if (lastReply != null && !lastReply.isRevealing) {
                                 renderWrappingChips(lastReply.followUpChips)
                             } else if (list.any { it is ChatMessage.UserText }) {
                                 renderWrappingChips(emptyList())
                             }
+                        }
+                    }
+                }
+
+                launch {
+                    viewModel.pendingOriginDestination.collectLatest { pendingDest ->
+                        if (!pendingDest.isNullOrBlank()) {
+                            showOriginHubChipsForDestination(pendingDest)
                         }
                     }
                 }
