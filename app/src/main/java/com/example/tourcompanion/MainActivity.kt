@@ -92,14 +92,6 @@ class MainActivity : AppCompatActivity() {
             overridePendingTransition(0, 0)
         }
 
-        findViewById<View>(R.id.planRouteCard).setOnClickListener {
-            startActivity(
-                Intent(this, AskSemmozhiActivity::class.java)
-                    .putExtra("EXTRA_INITIAL_QUERY", "Where are you starting from?")
-            )
-            overridePendingTransition(0, 0)
-        }
-
         setUpTabs()
         setUpHome()
         renderRecentQueries()
