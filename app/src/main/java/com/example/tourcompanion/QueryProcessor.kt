@@ -1186,6 +1186,26 @@ class QueryProcessor(context: Context) {
             }
 
             // ----------------------------------------------------------
+            // 2b. Layover / Time-constrained itinerary (e.g. "10hrs iruku engala polam veliya")
+            // ----------------------------------------------------------
+            val isLayoverItinerary =
+                Regex("\\b\\d+(?:\\.\\d+)?\\s*(?:hours?|hrs?|h)\\b", RegexOption.IGNORE_CASE).containsMatchIn(lower) &&
+                Regex("\\b(?:visit|visite|explore|places?|flight|board|layover|polam|veliya|enga|engala|poga)\\b", RegexOption.IGNORE_CASE).containsMatchIn(lower)
+            if (isLayoverItinerary) {
+                return TravelIntentResult(TravelIntent.DESTINATION_DISCOVERY)
+            }
+
+            // 2c. General taxi / water-safety tip queries (English, Tamil, Hindi starter chips)
+            val isGeneralTip =
+                (Regex("\\b(?:get a taxi|book a taxi|taxi|cab|auto rickshaw)\\b", RegexOption.IGNORE_CASE).containsMatchIn(lower) ||
+                 lower.contains("குடிநீர்") || lower.contains("டாக்ஸி") ||
+                 lower.contains("पीने का पानी") || lower.contains("टैक्सी")) &&
+                resolveDestination(effectiveQuestion) == null
+            if (isGeneralTip) {
+                return TravelIntentResult(TravelIntent.TRAVEL_TIP)
+            }
+
+            // ----------------------------------------------------------
             // 3. TRANSPORT intents via existing detectTransportIntent()
             // ----------------------------------------------------------
             val transportIntent = detectTransportIntent(effectiveQuestion)

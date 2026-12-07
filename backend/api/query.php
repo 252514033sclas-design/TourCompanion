@@ -126,6 +126,38 @@ if ($isEmergency) {
     exit;
 }
 
+// --- Multilingual Water / Taxi Starter Chip Fast-Path ---
+if (mb_strpos($question, 'குடிநீர்') !== false || mb_strpos($question, 'पीने का पानी') !== false) {
+    $ans = mb_strpos($question, 'குடிநீர்') !== false
+        ? "குழாய் நீரைத் தவிர்க்கவும்; சீல் செய்யப்பட்ட பாட்டில் அல்லது RO சுத்திகரிக்கப்பட்ட குடிநீரையே பயன்படுத்தவும்."
+        : "नल का पानी न पिएँ; केवल सीलबंद बोतलबंद या आरओ (RO) फ़िल्टर किया हुआ पानी ही पिएँ।";
+    echo json_encode([
+        'success' => true,
+        'intent' => 'TRAVEL_TIP',
+        'requires_gemma' => false,
+        'verified_info_available' => true,
+        'topic' => 'Water Safety',
+        'answer' => $ans,
+        'deterministic_answer' => $ans
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+if (preg_match('/\b(?:get\s+a\s+taxi|book\s+a\s+taxi|taxi|cab)\b/i', $cleanQ) ||
+    mb_strpos($question, 'டாக்ஸி') !== false || mb_strpos($question, 'टैक्सी') !== false) {
+    $ans = "Use official app-based cabs (Uber, Ola, Namma Yatri), Chennai Metro (CMRL), or metered autos/prepaid airport taxis. Always confirm the fare or meter before starting.";
+    echo json_encode([
+        'success' => true,
+        'intent' => 'TRAVEL_TIP',
+        'requires_gemma' => false,
+        'verified_info_available' => true,
+        'topic' => 'Taxi & Cab',
+        'answer' => $ans,
+        'deterministic_answer' => $ans
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
 // ==========================================================================
 // 2️⃣  TRANSPORT_ROUTE_SEARCH
 //     Covers: Tanglish (ku/la), English "which bus/metro", "by bus/metro",
@@ -711,6 +743,38 @@ if ($hasTransportFollowUpCue && $hasMentionedRefCue && is_array($history) && !em
     }
 }
 
+// --- Multilingual Water / Taxi Starter Chip Fast-Path ---
+if (mb_strpos($question, 'குடிநீர்') !== false || mb_strpos($question, 'पीने का पानी') !== false) {
+    $ans = mb_strpos($question, 'குடிநீர்') !== false
+        ? "குழாய் நீரைத் தவிர்க்கவும்; சீல் செய்யப்பட்ட பாட்டில் அல்லது RO சுத்திகரிக்கப்பட்ட குடிநீரையே பயன்படுத்தவும்."
+        : "नल का पानी न पिएँ; केवल सीलबंद बोतलबंद या आरओ (RO) फ़िल्टर किया हुआ पानी ही पिएँ।";
+    echo json_encode([
+        'success' => true,
+        'intent' => 'TRAVEL_TIP',
+        'requires_gemma' => false,
+        'verified_info_available' => true,
+        'topic' => 'Water Safety',
+        'answer' => $ans,
+        'deterministic_answer' => $ans
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+if (preg_match('/\b(?:get\s+a\s+taxi|book\s+a\s+taxi|taxi|cab)\b/i', $cleanQ) ||
+    mb_strpos($question, 'டாக்ஸி') !== false || mb_strpos($question, 'टैक्सी') !== false) {
+    $ans = "Use official app-based cabs (Uber, Ola, Namma Yatri), Chennai Metro (CMRL), or metered autos/prepaid airport taxis. Always confirm the fare or meter before starting.";
+    echo json_encode([
+        'success' => true,
+        'intent' => 'TRAVEL_TIP',
+        'requires_gemma' => false,
+        'verified_info_available' => true,
+        'topic' => 'Taxi & Cab',
+        'answer' => $ans,
+        'deterministic_answer' => $ans
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
 // --- Time-Constrained Layover / Transit Itinerary Planner ---
 $layoverHours = null;
 if (preg_match('/\b(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/i', $cleanQ, $hm)) {
@@ -720,7 +784,7 @@ if (preg_match('/\b(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/i', $cleanQ, $hm)) {
 }
 
 $hasItineraryCue = (bool)preg_match(
-    '/\b(?:visit|visite|explore|see|places?|sightseeing|itinerary|plan|flight|airport|board|layover|transit|train|station|kill\s+time)\b/i',
+    '/\b(?:visit|visite|explore|see|places?|sightseeing|itinerary|plan|flight|airport|board|layover|transit|train|station|kill\s+time|polam|veliya|enga|engala|poga|iruku|irukku)\b/i',
     $cleanQ
 );
 
