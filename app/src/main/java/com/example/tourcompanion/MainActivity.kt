@@ -15,6 +15,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -552,6 +553,7 @@ class MainActivity : AppCompatActivity() {
         val inflater = LayoutInflater.from(this)
         for (dest in filtered) {
             val card = inflater.inflate(R.layout.item_destination_card, container, false)
+            card.findViewById<ImageView>(R.id.destImage).setImageResource(destinationImageFor(dest))
             card.findViewById<TextView>(R.id.destCategoryIcon).text = categoryIconFor(dest.category)
             card.findViewById<TextView>(R.id.destCategoryBadge).text =
                 dest.category.ifBlank { "Destination" }
@@ -560,6 +562,20 @@ class MainActivity : AppCompatActivity() {
                 dest.overview.ifBlank { "Tap to view details, timings, and travel routes." }
             card.setOnClickListener { showDestinationDialog(dest) }
             container.addView(card)
+        }
+    }
+
+    private fun destinationImageFor(dest: Destination): Int {
+        val text = "${dest.name} ${dest.category} ${dest.searchTags}".lowercase()
+        return when {
+            text.contains("church") || text.contains("basilica") || text.contains("santhome") || text.contains("st. thomas") -> R.drawable.place_church
+            text.contains("beach") || text.contains("harbour") || text.contains("marina") || text.contains("elliot") || text.contains("covelong") -> R.drawable.place_beach
+            text.contains("temple") || text.contains("mosque") || text.contains("kapaleeshwarar") || text.contains("parthasarathy") || text.contains("vadapalani") || text.contains("religious") -> R.drawable.place_temple
+            text.contains("mall") || text.contains("shop") || text.contains("bazaar") || text.contains("sowcarpet") || text.contains("express avenue") || text.contains("phoenix") -> R.drawable.place_shopping
+            text.contains("zoo") || text.contains("boat") || text.contains("muttukadu") || text.contains("theme") -> R.drawable.place_zoo
+            text.contains("park") || text.contains("garden") || text.contains("eco") || text.contains("nature") || text.contains("marsh") || text.contains("poonga") -> R.drawable.place_nature
+            text.contains("museum") || text.contains("library") || text.contains("planetarium") || text.contains("science") || text.contains("kalakshetra") || text.contains("dakshinachitra") -> R.drawable.place_museum
+            else -> R.drawable.place_heritage
         }
     }
 
