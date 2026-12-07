@@ -1,11 +1,14 @@
 package com.example.tourcompanion
 
 import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 
 /**
@@ -19,8 +22,37 @@ class EndToEndLocalAiTest {
     // Test endpoint pointing to the local backend
     private val client = AiAnswerClient("http://127.0.0.1/tourcompanion/api/ask.php")
 
+    private fun isEndpointReachable(urlStr: String): Boolean = try {
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 800
+            readTimeout = 800
+            requestMethod = "GET"
+        }
+        val code = conn.responseCode
+        conn.disconnect()
+        code in 200..499
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun requireLocalBackend() {
+        assumeTrue(
+            "Skipping live backend test: http://127.0.0.1/tourcompanion/api/ask.php is not reachable",
+            isEndpointReachable("http://127.0.0.1/tourcompanion/api/ask.php")
+        )
+    }
+
+    private fun requireLocalOllama() {
+        requireLocalBackend()
+        assumeTrue(
+            "Skipping live AI synthesis test: local Ollama endpoint (127.0.0.1:11434) is not reachable",
+            isEndpointReachable("http://127.0.0.1:11434/api/tags")
+        )
+    }
+
     @Test
     fun test01_DestinationQueryMarinaBeach() = runBlocking {
+        requireLocalBackend()
         val q = "Tell me about Marina Beach."
         val res = client.ask(q)
 
@@ -33,6 +65,7 @@ class EndToEndLocalAiTest {
 
     @Test
     fun test02_DestinationTimingKapaleeshwararTemple() = runBlocking {
+        requireLocalBackend()
         val q = "What are the timings of Kapaleeshwarar Temple?"
         val res = client.ask(q)
 
@@ -44,6 +77,7 @@ class EndToEndLocalAiTest {
 
     @Test
     fun test03_TransportTimingBus5CDeterministic() = runBlocking {
+        requireLocalBackend()
         val q = "When does bus 5C leave?"
         val res = client.ask(q)
 
@@ -60,6 +94,7 @@ class EndToEndLocalAiTest {
 
     @Test
     fun test03b_TransportTimingBus5CWithOrigin() = runBlocking {
+        requireLocalBackend()
         val q = "What are the timings for 5C from Adyar?"
         val res = client.ask(q)
 
@@ -70,6 +105,7 @@ class EndToEndLocalAiTest {
 
     @Test
     fun test04_EmergencyQueryDeterministic() = runBlocking {
+        requireLocalBackend()
         val q = "I am in an emergency"
         val res = client.ask(q)
 
@@ -81,6 +117,7 @@ class EndToEndLocalAiTest {
 
     @Test
     fun test05_EnglishAiSynthesisGemma() = runBlocking {
+        requireLocalOllama()
         val q = "What is the entry fee for Fort St. George?"
         val res = client.ask(q)
 
@@ -92,6 +129,7 @@ class EndToEndLocalAiTest {
 
     @Test
     fun test06_TamilDestinationQuery() = runBlocking {
+        requireLocalBackend()
         val q = "மெரினா கடற்கரை பற்றி சொல்லுங்கள்"
         val res = client.ask(q)
 
@@ -107,6 +145,7 @@ class EndToEndLocalAiTest {
 
     @Test
     fun test07_HindiDestinationQuery() = runBlocking {
+        requireLocalBackend()
         val q = "मरीना बीच के बारे में बताएं"
         val res = client.ask(q)
 
