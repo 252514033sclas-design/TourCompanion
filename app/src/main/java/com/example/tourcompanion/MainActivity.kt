@@ -566,6 +566,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun destinationImageFor(dest: Destination): Int {
+        if (dest.id > 0) {
+            val resId = resources.getIdentifier("dest_${dest.id}", "drawable", packageName)
+            if (resId != 0) return resId
+        }
         val text = "${dest.name} ${dest.category} ${dest.searchTags}".lowercase()
         return when {
             text.contains("church") || text.contains("basilica") || text.contains("santhome") || text.contains("st. thomas") -> R.drawable.place_church

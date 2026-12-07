@@ -106,8 +106,19 @@ export default function ExplorePage() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map((d) => (
-            <Card key={d.id} onClick={() => setSelected(d)} className="flex flex-col justify-between gap-3">
+            <Card key={d.id} onClick={() => setSelected(d)} className="flex flex-col justify-between gap-3 overflow-hidden">
               <div>
+                <div className="mb-3 -mx-5 -mt-5 overflow-hidden bg-slate-100">
+                  <img
+                    src={`/places/dest_${d.id}.jpg`}
+                    alt={d.name}
+                    loading="lazy"
+                    className="h-40 w-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none'
+                    }}
+                  />
+                </div>
                 <Badge tone="teal">{d.category || 'Chennai'}</Badge>
                 <h3 className="font-bold text-slate-900 mt-2">{d.name}</h3>
                 <p className="text-xs text-slate-600 mt-1 line-clamp-3">{d.overview}</p>
@@ -126,6 +137,14 @@ export default function ExplorePage() {
       <Modal open={Boolean(selected)} onClose={() => setSelected(null)} title={selected?.name || ''}>
         {selected && (
           <div className="space-y-4 text-sm">
+            <img
+              src={`/places/dest_${selected.id}.jpg`}
+              alt={selected.name}
+              className="h-48 w-full rounded-xl object-cover bg-slate-100"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none'
+              }}
+            />
             <Badge tone="teal">{selected.category}</Badge>
             <p className="text-slate-700 leading-relaxed">{selected.overview}</p>
             <div className="grid gap-2.5 rounded-xl bg-slate-50 p-4 border border-slate-200/80 text-xs sm:text-sm">
