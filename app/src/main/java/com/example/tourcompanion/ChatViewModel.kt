@@ -1,5 +1,6 @@
 package com.example.tourcompanion
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 
 class ChatViewModel : ViewModel() {
@@ -32,6 +34,15 @@ class ChatViewModel : ViewModel() {
     private var initialQueryHandled = false
     private val conversationHistory = ConversationHistory()
 
+    // In-memory LRU cache of last 20 identical queries (query + language + origin)
+    private val queryCache = object : LinkedHashMap<String, AnswerRepository.Answer>(20, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, AnswerRepository.Answer>?): Boolean =
+            size > 20
+    }
+
+    private fun buildCacheKey(query: String, originHint: String?): String =
+        "${query.trim().lowercase()}|${_language.value}|${originHint.orEmpty().trim().lowercase()}"
+
     fun setSpokenReplies(enabled: Boolean) {
         _spokenReplies.value = enabled
     }
@@ -50,67 +61,137 @@ class ChatViewModel : ViewModel() {
         sendQuery(query, answerRepository)
     }
 
-    fun sendQuery(query: String, answerRepository: AnswerRepository) {
+    fun sendQuery(query: String, answerRepository: AnswerRepository, originHint: String? = null) {
         val userMsgId = UUID.randomUUID().toString()
         val userMsg = ChatMessage.UserText(userMsgId, query)
+        val cacheKey = buildCacheKey(query, originHint)
+        val cachedAnswer = queryCache[cacheKey]
 
         val currentList = _messages.value.filterNot { it is ChatMessage.TypingIndicator }.toMutableList()
         currentList.add(userMsg)
-        currentList.add(ChatMessage.TypingIndicator())
+        if (cachedAnswer == null) {
+            currentList.add(ChatMessage.TypingIndicator(stageText = "Finding nearby stops..."))
+        }
         _messages.value = currentList
-        _uiState.value = UiState.THINKING
+        _uiState.value = if (cachedAnswer == null) UiState.THINKING else UiState.IDLE
 
         conversationHistory.addUserMessage(query)
         val historySnapshot = conversationHistory.messages()
 
         viewModelScope.launch {
             val startTime = System.currentTimeMillis()
+            var stageJob: Job? = null
 
-            val answer = withContext(Dispatchers.IO) {
-                try {
-                    answerRepository.answer(
-                        question = query,
-                        conversationHistory = historySnapshot
+            val answer: AnswerRepository.Answer? = if (cachedAnswer != null) {
+                Log.d("SemmozhiTiming", "Cache HIT (0ms) for '$query'")
+                cachedAnswer
+            } else {
+                stageJob = launch {
+                    val stages = listOf(
+                        "Finding nearby stops...",
+                        "Checking bus routes...",
+                        "Preparing your answer..."
                     )
-                } catch (_: Exception) {
-                    null
+                    for (i in 1 until stages.size) {
+                        delay(2000)
+                        updateTypingStage(stages[i])
+                    }
                 }
+                val timedResult = withTimeoutOrNull(20_000L) {
+                    withContext(Dispatchers.IO) {
+                        try {
+                            answerRepository.answer(
+                                question = query,
+                                conversationHistory = historySnapshot
+                            )
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                }
+                stageJob.cancel()
+                val elapsed = System.currentTimeMillis() - startTime
+                Log.d(
+                    "SemmozhiTiming",
+                    "Query='$query' | Source=${timedResult?.source ?: "TIMEOUT/ERROR"} | Elapsed=${elapsed}ms"
+                )
+                timedResult
             }
 
-            val elapsed = System.currentTimeMillis() - startTime
-            if (elapsed < 600) {
-                delay(600 - elapsed)
+            val isTimeoutOrBlank = answer == null || answer.text.isBlank()
+            if (!isTimeoutOrBlank && cachedAnswer == null && answer != null &&
+                !answer.text.contains("require a connection", ignoreCase = true)
+            ) {
+                queryCache[cacheKey] = answer
             }
 
             val semmozhiMsgId = UUID.randomUUID().toString()
-            val fullText = answer?.text?.takeIf { it.isNotBlank() }
-                ?: "I don't have verified information for that yet."
-            if (answer != null && answer.text.isNotBlank()) {
+            val fullText = if (isTimeoutOrBlank) {
+                "Taking longer than usual. Tap to retry."
+            } else {
+                answer!!.text
+            }
+            if (!isTimeoutOrBlank && answer != null) {
                 conversationHistory.addAssistantMessage(answer.text)
             }
 
-            // Build rich card if steps exist
-            val richCard = extractRichCard(query, fullText, answer)
+            val richCard = if (isTimeoutOrBlank) null else extractRichCard(query, fullText, answer)
+            val followUps = if (isTimeoutOrBlank) emptyList() else suggestFollowUpChips(query, fullText, answer)
 
             val initialSemmozhiMsg = ChatMessage.SemmozhiText(
                 id = semmozhiMsgId,
                 text = fullText,
-                revealedText = "",
-                isRevealing = true,
-                richCard = richCard
+                revealedText = if (cachedAnswer != null || isTimeoutOrBlank) fullText else "",
+                isRevealing = cachedAnswer == null && !isTimeoutOrBlank,
+                richCard = richCard,
+                retryQuery = if (isTimeoutOrBlank) query else null,
+                followUpChips = followUps
             )
 
             val updatedList = _messages.value.filterNot { it is ChatMessage.TypingIndicator }.toMutableList()
             updatedList.add(initialSemmozhiMsg)
             _messages.value = updatedList
 
-            if (!_spokenReplies.value) {
+            if (isTimeoutOrBlank || cachedAnswer != null) {
+                _uiState.value = UiState.IDLE
+            } else if (!_spokenReplies.value) {
                 _uiState.value = UiState.IDLE
                 startTypewriterReveal(semmozhiMsgId, fullText, richCard)
             } else {
                 _uiState.value = UiState.SPEAKING
             }
         }
+    }
+
+    private fun updateTypingStage(stage: String) {
+        val list = _messages.value.toMutableList()
+        val idx = list.indexOfFirst { it is ChatMessage.TypingIndicator }
+        if (idx != -1) {
+            list[idx] = (list[idx] as ChatMessage.TypingIndicator).copy(stageText = stage)
+            _messages.value = list
+        }
+    }
+
+    private fun suggestFollowUpChips(
+        query: String,
+        fullText: String,
+        answer: AnswerRepository.Answer?
+    ): List<String> {
+        if (answer?.source == AnswerRepository.Source.TRANSPORT ||
+            fullText.contains("Board ", ignoreCase = true) ||
+            fullText.contains("Bus ", ignoreCase = true) ||
+            fullText.contains("Metro", ignoreCase = true)
+        ) {
+            return listOf("Fare?", "Return trip", "Nearby food")
+        }
+        if (answer?.source == AnswerRepository.Source.BACKEND ||
+            query.contains("visit", ignoreCase = true) ||
+            query.contains("beach", ignoreCase = true) ||
+            query.contains("temple", ignoreCase = true)
+        ) {
+            return listOf("How to reach?", "Timings?", "Nearby places")
+        }
+        return emptyList()
     }
 
     fun updateWordHighlight(msgId: String, start: Int, end: Int) {
@@ -303,8 +384,46 @@ class ChatViewModel : ViewModel() {
             return null
         }
 
-        val steps = cardLines.take(4).map { StepItem(number = 0, text = it) }
-        return RichCardData(title = "REMEMBER", steps = steps, directionsQuery = null)
+        val steps = cardLines.take(4).map { rawLine ->
+            val cleaned = NameFormatter.clean(rawLine)
+            when {
+                cleaned.startsWith("🚌") -> {
+                    val badge = Regex("🚌\\s*([A-Za-z0-9]+(?:\\s*[A-Za-z0-9]{1,2})?)").find(cleaned)?.groupValues?.getOrNull(1)
+                    StepItem(number = 0, text = cleaned.removePrefix("🚌").trim(), kind = StepKind.BUS, badge = badge)
+                }
+                cleaned.startsWith("🚇") -> StepItem(number = 0, text = cleaned.removePrefix("🚇").trim(), kind = StepKind.METRO, badge = "METRO")
+                cleaned.startsWith("🔄") -> StepItem(number = 0, text = cleaned.removePrefix("🔄").trim(), kind = StepKind.CHANGE)
+                cleaned.contains("walk", ignoreCase = true) -> StepItem(number = 0, text = cleaned, kind = StepKind.WALK)
+                cleaned.matches(Regex("\\d+\\s+buses?", RegexOption.IGNORE_CASE)) -> StepItem(number = 0, text = cleaned, kind = StepKind.INFO)
+                else -> StepItem(number = 0, text = cleaned, kind = StepKind.BUS)
+            }
+        }
+
+        val busCount = steps.count { it.kind == StepKind.BUS }
+        val metroCount = steps.count { it.kind == StepKind.METRO }
+        val bestOpt = when {
+            metroCount > 0 && busCount == 0 -> "CMRL Metro"
+            busCount > 1 -> "2-Bus Transfer"
+            busCount == 1 -> "Direct MTC Bus"
+            else -> null
+        }
+        val finalWalkDist = Regex("(?:is\\s+approximately|approximately)\\s+(\\d+\\s*(?:m|km))\\s+from", RegexOption.IGNORE_CASE)
+            .find(fullText)?.groupValues?.getOrNull(1)?.let { "~$it (approx.)" }
+        val hasDistanceFootnote = fullText.contains("m away", ignoreCase = true) ||
+            fullText.contains("km", ignoreCase = true) ||
+            fullText.contains("approximately", ignoreCase = true)
+
+        return RichCardData(
+            title = "REMEMBER",
+            steps = steps,
+            directionsQuery = null,
+            bestOption = bestOpt,
+            totalBuses = if (busCount > 0) busCount.toString() else null,
+            estimatedTime = null,
+            estimatedFare = null,
+            finalWalk = finalWalkDist,
+            footnote = if (hasDistanceFootnote) "Distances are straight-line estimates." else null
+        )
     }
 
     override fun onCleared() {

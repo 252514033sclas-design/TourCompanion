@@ -56,6 +56,7 @@ class SettingsActivity : AppCompatActivity() {
                 .setMessage(R.string.clear_message)
                 .setPositiveButton(R.string.clear_confirm) { _, _ ->
                     Prefs.clearAll(this)
+                    getSharedPreferences("tour_prefs", MODE_PRIVATE).edit().remove("tc_recent_queries").apply()
                     Toast.makeText(this, R.string.clear_done, Toast.LENGTH_SHORT).show()
                     recreate()
                 }

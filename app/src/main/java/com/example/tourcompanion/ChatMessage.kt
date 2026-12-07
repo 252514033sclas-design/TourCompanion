@@ -17,20 +17,35 @@ sealed class ChatMessage {
         val activeWordStart: Int = -1,
         val activeWordEnd: Int = -1,
         val isRevealing: Boolean = false,
-        val richCard: RichCardData? = null
+        val richCard: RichCardData? = null,
+        val retryQuery: String? = null,
+        val followUpChips: List<String> = emptyList()
     ) : ChatMessage()
 
-    data class TypingIndicator(override val id: String = "typing") : ChatMessage()
+    data class TypingIndicator(
+        override val id: String = "typing",
+        val stageText: String = "Finding nearby stops..."
+    ) : ChatMessage()
 }
 
 data class RichCardData(
     val title: String,
     val steps: List<StepItem>,
-    val directionsQuery: String? = null
+    val directionsQuery: String? = null,
+    val bestOption: String? = null,
+    val totalBuses: String? = null,
+    val estimatedTime: String? = null,
+    val estimatedFare: String? = null,
+    val finalWalk: String? = null,
+    val footnote: String? = null
 )
+
+enum class StepKind { WALK, BUS, CHANGE, METRO, ARRIVE, INFO }
 
 data class StepItem(
     val number: Int,
     val text: String,
-    val duration: String? = null
+    val duration: String? = null,
+    val kind: StepKind = StepKind.INFO,
+    val badge: String? = null
 )

@@ -1,6 +1,9 @@
 package com.example.tourcompanion
 
 import android.Manifest
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
+import android.animation.ValueAnimator
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -19,6 +22,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -50,6 +54,8 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var chatAdapter: ChatAdapter
 
     private lateinit var starterChipsContainer: LinearLayout
+    private lateinit var starterChipsScroll: View
+    private lateinit var langPillContainer: View
     private lateinit var questionInput: EditText
     private lateinit var voiceButton: MaterialButton
     private lateinit var askSemmozhiButton: MaterialButton
@@ -58,6 +64,22 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var textToSpeech: TextToSpeech? = null
     private var nameSpeaker: NameSpeaker? = null
     private var ttsReady = false
+    private var micPulseAnimator: ObjectAnimator? = null
+    private var isKeyboardOpen = false
+    private var pendingGpsQuery: String? = null
+
+    private val locationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
+            val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+            val q = pendingGpsQuery
+            pendingGpsQuery = null
+            if (granted && !q.isNullOrBlank()) {
+                viewModel.sendQuery(q, answerRepository)
+            } else if (!q.isNullOrBlank()) {
+                showOriginFallbackPrompt(q)
+            }
+        }
 
     private val microphonePermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -119,6 +141,8 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         chatRecyclerView = findViewById(R.id.chatRecyclerView)
         starterChipsContainer = findViewById(R.id.starterChipsContainer)
+        starterChipsScroll = findViewById(R.id.starterChipsScroll)
+        langPillContainer = findViewById(R.id.langPillContainer)
         questionInput = findViewById(R.id.questionInput)
         voiceButton = findViewById(R.id.voiceButton)
         askSemmozhiButton = findViewById(R.id.askSemmozhiButton)
@@ -132,6 +156,25 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         ViewCompat.setOnApplyWindowInsetsListener(chatHeader) { v, insets ->
             val statusBar = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
             v.updatePadding(top = basePadTop + statusBar + (8 * v.resources.displayMetrics.density).toInt())
+
+            val imeOpen = insets.isVisible(WindowInsetsCompat.Type.ime())
+            if (imeOpen != isKeyboardOpen) {
+                isKeyboardOpen = imeOpen
+                langPillContainer.animate().cancel()
+                starterChipsScroll.animate().cancel()
+                if (imeOpen) {
+                    langPillContainer.visibility = View.GONE
+                    starterChipsScroll.visibility = View.GONE
+                    chatRecyclerView.post {
+                        if (chatAdapter.itemCount > 0) {
+                            chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
+                        }
+                    }
+                } else {
+                    langPillContainer.visibility = View.VISIBLE
+                    refreshChipsVisibility()
+                }
+            }
             insets
         }
 
@@ -196,8 +239,6 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun updateStarterChips(lang: String) {
-        starterChipsContainer.removeAllViews()
-
         val chips = when (lang) {
             "ta" -> listOf(
                 "குடிநீர் பாதுகாப்பானதா?",
@@ -218,37 +259,92 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 "Phrases in Tamil"
             )
         }
+        renderWrappingChips(chips)
+    }
+
+    private fun renderWrappingChips(chips: List<String>, onChipTap: ((String) -> Unit)? = null) {
+        starterChipsContainer.removeAllViews()
+        if (chips.isEmpty()) {
+            starterChipsScroll.visibility = View.GONE
+            return
+        }
+        val density = resources.displayMetrics.density
+        val maxRows = 2
+        var currentRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (4 * density).toInt() }
+        }
+        starterChipsContainer.addView(currentRow)
+        var rowCount = 1
+        var rowChars = 0
 
         chips.forEach { chipText ->
+            if (rowChars > 0 && rowChars + chipText.length > 34 && rowCount < maxRows) {
+                currentRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = (4 * density).toInt() }
+                }
+                starterChipsContainer.addView(currentRow)
+                rowCount++
+                rowChars = 0
+            }
             val button = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                 text = chipText
                 setTextColor(ContextCompat.getColor(context, R.color.primary))
                 strokeColor = ContextCompat.getColorStateList(context, R.color.stroke)
-                strokeWidth = (1 * resources.displayMetrics.density).toInt()
+                strokeWidth = (1 * density).toInt()
                 backgroundTintList = ContextCompat.getColorStateList(context, R.color.white)
-                cornerRadius = (18 * resources.displayMetrics.density).toInt()
+                cornerRadius = (18 * density).toInt()
                 textSize = 12f
+                minHeight = (36 * density).toInt()
+                setPadding((10 * density).toInt(), (4 * density).toInt(), (10 * density).toInt(), (4 * density).toInt())
                 isAllCaps = false
                 setOnClickListener {
-                    questionInput.setText(chipText)
-                    submitQuestion()
+                    if (onChipTap != null) {
+                        onChipTap(chipText)
+                    } else {
+                        questionInput.setText(chipText)
+                        submitQuestion()
+                    }
                 }
             }
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                setMargins(0, 0, (8 * resources.displayMetrics.density).toInt(), 0)
+                setMargins(0, 0, (6 * density).toInt(), 0)
             }
-            starterChipsContainer.addView(button, lp)
+            currentRow.addView(button, lp)
+            rowChars += chipText.length + 4
         }
+        refreshChipsVisibility()
+    }
+
+    private fun refreshChipsVisibility() {
+        if (isKeyboardOpen) {
+            starterChipsScroll.visibility = View.GONE
+            return
+        }
+        val hasChildren = starterChipsContainer.childCount > 0
+        starterChipsScroll.visibility = if (hasChildren) View.VISIBLE else View.GONE
     }
 
     private fun setupRecyclerView() {
-        chatAdapter = ChatAdapter { semmozhiMsg ->
-            viewModel.skipReveal(semmozhiMsg.id)
-            nameSpeaker?.stop()
-        }
+        chatAdapter = ChatAdapter(
+            onBubbleClick = { semmozhiMsg ->
+                viewModel.skipReveal(semmozhiMsg.id)
+                nameSpeaker?.stop()
+            },
+            onRetryClick = { retryQuery ->
+                viewModel.sendQuery(retryQuery, answerRepository)
+            }
+        )
 
         chatRecyclerView.apply {
             layoutManager = LinearLayoutManager(this@AskSemmozhiActivity).apply {
@@ -291,7 +387,52 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         nameSpeaker?.stop()
         questionInput.setText("")
+        saveRecentQuery(query)
+
+        val needsGps = Regex("\\b(near me|nearby|near my location|nearest bus|nearest metro|nearest stop)\\b", RegexOption.IGNORE_CASE)
+            .containsMatchIn(query)
+        val hasFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (needsGps && !hasFine && !hasCoarse) {
+            pendingGpsQuery = query
+            AlertDialog.Builder(this)
+                .setTitle("Location for nearby stops")
+                .setMessage("Semmozhi uses your location to find the nearest bus stop or metro station. It is never shared.")
+                .setPositiveButton("Allow") { _, _ ->
+                    locationPermissionLauncher.launch(
+                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                    )
+                }
+                .setNegativeButton("Choose starting point") { _, _ ->
+                    val q = pendingGpsQuery
+                    pendingGpsQuery = null
+                    if (q != null) showOriginFallbackPrompt(q)
+                }
+                .show()
+            return
+        }
+
         viewModel.sendQuery(query, answerRepository)
+    }
+
+    private fun showOriginFallbackPrompt(originalQuery: String) {
+        Toast.makeText(this, "Where are you starting from? Tap a hub below.", Toast.LENGTH_SHORT).show()
+        val origins = listOf("Chennai Central", "Egmore", "CMBT", "Airport", "T. Nagar")
+        renderWrappingChips(origins) { hub ->
+            val combined = if (originalQuery.contains("near", ignoreCase = true)) {
+                "Places near $hub"
+            } else {
+                "$originalQuery from $hub"
+            }
+            viewModel.sendQuery(combined, answerRepository, originHint = hub)
+        }
+    }
+
+    private fun saveRecentQuery(query: String) {
+        val prefs = getSharedPreferences("tour_prefs", MODE_PRIVATE)
+        val existing = prefs.getString("tc_recent_queries", "")?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
+        val updated = (listOf(query) + existing.filterNot { it.equals(query, ignoreCase = true) }).take(3)
+        prefs.edit().putString("tc_recent_queries", updated.joinToString("\n")).apply()
     }
 
     private fun observeViewModel() {
@@ -309,8 +450,16 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         } else {
                             chatAdapter.submitList(list) {
                                 chatRecyclerView.post {
-                                    chatRecyclerView.smoothScrollToPosition(chatAdapter.itemCount - 1)
+                                    if (chatAdapter.itemCount > 0) {
+                                        chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
+                                    }
                                 }
+                            }
+                            val lastReply = list.lastOrNull { it is ChatMessage.SemmozhiText } as? ChatMessage.SemmozhiText
+                            if (lastReply != null && !lastReply.isRevealing) {
+                                renderWrappingChips(lastReply.followUpChips)
+                            } else if (list.any { it is ChatMessage.UserText }) {
+                                renderWrappingChips(emptyList())
                             }
                         }
                     }
@@ -341,17 +490,21 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         when (state) {
             ChatViewModel.UiState.IDLE -> {
+                stopMicPulse()
                 chatStatusText.text = "Online · ready to help"
                 semmozhiAvatarView.setViseme(SemmozhiAvatarView.Viseme.REST)
             }
             ChatViewModel.UiState.LISTENING -> {
+                startMicPulse()
                 chatStatusText.text = "Online · listening..."
             }
             ChatViewModel.UiState.THINKING -> {
+                stopMicPulse()
                 chatStatusText.text = "Online · thinking..."
                 semmozhiAvatarView.setViseme(SemmozhiAvatarView.Viseme.REST)
             }
             ChatViewModel.UiState.SPEAKING -> {
+                stopMicPulse()
                 chatStatusText.text = "Online · speaking $langName"
                 val lastSemmozhiMsg = viewModel.messages.value.lastOrNull { it is ChatMessage.SemmozhiText } as? ChatMessage.SemmozhiText
                 if (lastSemmozhiMsg != null && viewModel.spokenReplies.value) {
@@ -359,6 +512,29 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 }
             }
         }
+    }
+
+    private fun startMicPulse() {
+        voiceButton.contentDescription = "Listening for voice input"
+        if (micPulseAnimator == null) {
+            micPulseAnimator = ObjectAnimator.ofPropertyValuesHolder(
+                voiceButton,
+                PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.14f),
+                PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.14f)
+            ).apply {
+                duration = 550
+                repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.REVERSE
+            }
+        }
+        micPulseAnimator?.start()
+    }
+
+    private fun stopMicPulse() {
+        voiceButton.contentDescription = "Voice Input"
+        micPulseAnimator?.cancel()
+        voiceButton.scaleX = 1f
+        voiceButton.scaleY = 1f
     }
 
     private fun speakAnswer(msg: ChatMessage.SemmozhiText) {

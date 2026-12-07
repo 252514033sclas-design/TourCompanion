@@ -1,24 +1,30 @@
 package com.example.tourcompanion
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
-import android.text.SpannableString
+import android.graphics.drawable.GradientDrawable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 
 class ChatAdapter(
-    private val onBubbleClick: (ChatMessage.SemmozhiText) -> Unit
+    private val onBubbleClick: (ChatMessage.SemmozhiText) -> Unit,
+    private val onRetryClick: (String) -> Unit = {}
 ) : ListAdapter<ChatMessage, RecyclerView.ViewHolder>(DiffCallback) {
 
     companion object {
@@ -53,8 +59,8 @@ class ChatAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val item = getItem(position)) {
             is ChatMessage.UserText -> (holder as UserViewHolder).bind(item)
-            is ChatMessage.SemmozhiText -> (holder as SemmozhiViewHolder).bind(item, onBubbleClick)
-            is ChatMessage.TypingIndicator -> (holder as TypingViewHolder).bind()
+            is ChatMessage.SemmozhiText -> (holder as SemmozhiViewHolder).bind(item, onBubbleClick, onRetryClick)
+            is ChatMessage.TypingIndicator -> (holder as TypingViewHolder).bind(item)
         }
     }
 
@@ -68,9 +74,14 @@ class ChatAdapter(
     class SemmozhiViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val bubbleText: TextView = itemView.findViewById(R.id.semmozhiBubbleText)
         private val bubbleCard: View = itemView.findViewById(R.id.semmozhiBubbleCard)
+        private val retryButton: View = itemView.findViewById(R.id.retryQueryButton)
         private val richContainer: ViewGroup = itemView.findViewById(R.id.richCardContainer)
 
-        fun bind(item: ChatMessage.SemmozhiText, onBubbleClick: (ChatMessage.SemmozhiText) -> Unit) {
+        fun bind(
+            item: ChatMessage.SemmozhiText,
+            onBubbleClick: (ChatMessage.SemmozhiText) -> Unit,
+            onRetryClick: (String) -> Unit
+        ) {
             val fullText = item.revealedText
             val primaryColor = ContextCompat.getColor(itemView.context, R.color.primary)
             val formatted = formatSemmozhiText(fullText, primaryColor)
@@ -93,7 +104,20 @@ class ChatAdapter(
                 }
             }
 
-            // Rich Card rendering
+            bubbleCard.setOnLongClickListener {
+                val cm = itemView.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                cm?.setPrimaryClip(ClipData.newPlainText("Semmozhi Reply", item.text))
+                Toast.makeText(itemView.context, "Copied reply", Toast.LENGTH_SHORT).show()
+                true
+            }
+
+            if (!item.retryQuery.isNullOrBlank()) {
+                retryButton.visibility = View.VISIBLE
+                retryButton.setOnClickListener { onRetryClick(item.retryQuery) }
+            } else {
+                retryButton.visibility = View.GONE
+            }
+
             val card = item.richCard
             if (card != null && !item.isRevealing) {
                 richContainer.visibility = View.VISIBLE
@@ -104,38 +128,83 @@ class ChatAdapter(
 
                 cardView.findViewById<TextView>(R.id.richCardTitle).text = card.title
 
+                val metaContainer = cardView.findViewById<LinearLayout>(R.id.richCardMetaContainer)
+                val metaRows = listOfNotNull(
+                    card.bestOption?.takeIf { it.isNotBlank() }?.let { "Best option" to it },
+                    card.totalBuses?.takeIf { it.isNotBlank() }?.let { "Total buses" to it },
+                    card.estimatedTime?.takeIf { it.isNotBlank() }?.let { "Estimated time (approx.)" to it },
+                    card.estimatedFare?.takeIf { it.isNotBlank() }?.let { "Estimated fare (approx.)" to it },
+                    card.finalWalk?.takeIf { it.isNotBlank() }?.let { "Final walk distance" to it }
+                )
+                if (metaRows.isNotEmpty()) {
+                    metaContainer.visibility = View.VISIBLE
+                    metaRows.forEach { (label, value) ->
+                        val row = TextView(itemView.context).apply {
+                            val sb = SpannableStringBuilder("$label: $value")
+                            sb.setSpan(StyleSpan(Typeface.BOLD), 0, label.length + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                            text = sb
+                            textSize = 12.5f
+                            setTextColor(Color.parseColor("#334155"))
+                            setPadding(0, 2, 0, 2)
+                        }
+                        metaContainer.addView(row)
+                    }
+                } else {
+                    metaContainer.visibility = View.GONE
+                }
+
                 val stepsContainer = cardView.findViewById<LinearLayout>(R.id.richCardStepsContainer)
                 stepsContainer.removeAllViews()
 
+                val density = itemView.resources.displayMetrics.density
                 card.steps.forEach { step ->
                     val stepRow = LinearLayout(itemView.context).apply {
                         orientation = LinearLayout.HORIZONTAL
-                        setPadding(0, 4, 0, 4)
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, (5 * density).toInt(), 0, (5 * density).toInt())
                     }
 
-                    if (step.number > 0) {
-                        val badge = TextView(itemView.context).apply {
-                            text = step.number.toString()
-                            setTextColor(ContextCompat.getColor(context, R.color.primary))
-                            textSize = 12f
-                            gravity = android.view.Gravity.CENTER
-                            background = ContextCompat.getDrawable(context, R.drawable.bg_icon_circle)
+                    val iconText = when (step.kind) {
+                        StepKind.WALK -> "🚶"
+                        StepKind.BUS -> "🚌"
+                        StepKind.CHANGE -> "🔄"
+                        StepKind.METRO -> "🚇"
+                        StepKind.ARRIVE -> "📍"
+                        StepKind.INFO -> "•"
+                    }
+                    val iconView = TextView(itemView.context).apply {
+                        text = iconText
+                        textSize = 14f
+                        setPadding(0, 0, (6 * density).toInt(), 0)
+                    }
+                    stepRow.addView(iconView)
+
+                    if (!step.badge.isNullOrBlank()) {
+                        val badgeView = TextView(itemView.context).apply {
+                            text = step.badge
+                            textSize = 11f
+                            setTypeface(null, Typeface.BOLD)
+                            setTextColor(Color.WHITE)
+                            setPadding((7 * density).toInt(), (2 * density).toInt(), (7 * density).toInt(), (2 * density).toInt())
+                            background = GradientDrawable().apply {
+                                shape = GradientDrawable.RECTANGLE
+                                cornerRadius = 8f * density
+                                setColor(if (step.kind == StepKind.METRO) Color.parseColor("#0284C7") else primaryColor)
+                            }
                             layoutParams = LinearLayout.LayoutParams(
-                                (20 * resources.displayMetrics.density).toInt(),
-                                (20 * resources.displayMetrics.density).toInt()
-                            )
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT
+                            ).apply { marginEnd = (6 * density).toInt() }
                         }
-                        stepRow.addView(badge)
+                        stepRow.addView(badgeView)
                     }
 
                     val stepText = TextView(itemView.context).apply {
-                        text = step.text
+                        text = formatStepStopsBold(step.text)
                         setTextColor(ContextCompat.getColor(context, R.color.text_primary))
                         textSize = 13.5f
-                        setPadding(if (step.number > 0) 12 else 0, 0, 4, 0)
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     }
-
                     stepRow.addView(stepText)
 
                     if (!step.duration.isNullOrBlank()) {
@@ -150,6 +219,14 @@ class ChatAdapter(
                     stepsContainer.addView(stepRow)
                 }
 
+                val footnoteView = cardView.findViewById<TextView>(R.id.richCardFootnote)
+                if (!card.footnote.isNullOrBlank()) {
+                    footnoteView.text = card.footnote
+                    footnoteView.visibility = View.VISIBLE
+                } else {
+                    footnoteView.visibility = View.GONE
+                }
+
                 richContainer.addView(cardView)
             } else {
                 richContainer.visibility = View.GONE
@@ -158,10 +235,21 @@ class ChatAdapter(
     }
 
     class TypingViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
-        fun bind() {
-            // Typing indicator animation
+        private val stageText: TextView = itemView.findViewById(R.id.typingStageText)
+        fun bind(item: ChatMessage.TypingIndicator) {
+            stageText.text = item.stageText
         }
     }
+}
+
+private fun formatStepStopsBold(raw: String): CharSequence {
+    val sb = SpannableStringBuilder(raw)
+    val stopPattern = Regex("""\b(?:at|to|from)\s+([A-Z][A-Za-z0-9\s,&'.-]+?)(?=\s+(?:and|or|in|via|for)\b|[.,]|$)""")
+    for (m in stopPattern.findAll(raw)) {
+        val g = m.groups[1] ?: continue
+        sb.setSpan(StyleSpan(Typeface.BOLD), g.range.first, g.range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+    return sb
 }
 
 private fun formatSemmozhiText(raw: String, primaryColor: Int): CharSequence {
@@ -170,11 +258,13 @@ private fun formatSemmozhiText(raw: String, primaryColor: Int): CharSequence {
     val sb = SpannableStringBuilder()
     val lines = raw.split("\n")
     val numberedRegex = Regex("""^(\d+\.\s+[^(\n]+)""")
-    val boldLabelRegex = Regex("""^((?:•\s*)?(?:Time budget|Transit tip|Recommended verified stops[^:]*|Timings|Entry Fee|How to Reach|Best Time):)""", RegexOption.IGNORE_CASE)
+    val boldLabelRegex = Regex(
+        """^((?:•\s*)?(?:Time budget|Transit tip|Recommended verified stops[^:]*|Timings|Entry Fee|How to Reach|Best Time):)""",
+        RegexOption.IGNORE_CASE
+    )
 
     lines.forEachIndexed { idx, originalLine ->
         val lineStart = sb.length
-        // Strip **markdown** bold markers and style them cleanly
         var line = originalLine
         val boldRanges = mutableListOf<IntRange>()
         val mdBold = Regex("""\*\*(.+?)\*\*""")

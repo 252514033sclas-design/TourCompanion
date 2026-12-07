@@ -37,7 +37,7 @@ class SplashActivity : AppCompatActivity() {
             runCatching { AppServices.queryProcessor(appContext).warmUp() }
         }.start()
 
-        handler.postDelayed(goNext, 2000)
+        handler.postDelayed(goNext, 1200)
     }
 
     override fun onDestroy() {

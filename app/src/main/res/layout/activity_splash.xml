@@ -8,30 +8,30 @@
     android:gravity="center"
     android:orientation="vertical">
 
-    <TextView
-        android:layout_width="104dp"
-        android:layout_height="104dp"
+    <ImageView
+        android:layout_width="112dp"
+        android:layout_height="112dp"
         android:background="@drawable/bg_circle_soft"
-        android:gravity="center"
-        android:text="🧭"
-        android:textSize="48sp" />
+        android:contentDescription="@string/app_name"
+        android:padding="8dp"
+        android:src="@drawable/semmozhi_rest" />
 
     <TextView
         android:id="@+id/tvAppName"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="22dp"
+        android:layout_marginTop="20dp"
         android:fontFamily="sans-serif-black"
         android:text="Semmozhi"
         android:textColor="@color/white"
-        android:textSize="42sp" />
+        android:textSize="40sp" />
 
     <TextView
         android:id="@+id/tvTagline"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:text="Your virtual travel companion"
+        android:text="Your Chennai travel buddy"
         android:textColor="#E6FFFFFF"
         android:textSize="16sp" />
 

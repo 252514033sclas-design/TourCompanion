@@ -77,7 +77,6 @@ class MainActivity : AppCompatActivity() {
         chatFab = findViewById(R.id.chatFab)
 
         locationProvider = AppServices.locationProvider(this)
-        initForegroundLocation()
 
         val openChat = {
             startActivity(Intent(this, AskSemmozhiActivity::class.java))
@@ -93,8 +92,17 @@ class MainActivity : AppCompatActivity() {
             overridePendingTransition(0, 0)
         }
 
+        findViewById<View>(R.id.planRouteCard).setOnClickListener {
+            startActivity(
+                Intent(this, AskSemmozhiActivity::class.java)
+                    .putExtra("EXTRA_INITIAL_QUERY", "Where are you starting from?")
+            )
+            overridePendingTransition(0, 0)
+        }
+
         setUpTabs()
         setUpHome()
+        renderRecentQueries()
         startBreathingAnimation()
     }
 
@@ -394,6 +402,7 @@ class MainActivity : AppCompatActivity() {
             updateProfileData(fetchRemote = false)
             updateGreeting()
         }
+        renderRecentQueries()
     }
 
     private fun initForegroundLocation() {
@@ -454,7 +463,7 @@ class MainActivity : AppCompatActivity() {
                     val count = allDestinations.size
                     findViewById<TextView>(R.id.exploreDestinationsTitle).text =
                         "Explore Chennai ($count Verified Destinations)"
-                    subtitleView.text = "Live data from MySQL tour_companion.destinations"
+                    subtitleView.text = "$count verified Chennai destinations"
                     renderExploreCategoryChips()
                     renderExploreDestinations()
                 }
@@ -495,6 +504,8 @@ class MainActivity : AppCompatActivity() {
             val chip = TextView(this).apply {
                 text = label
                 textSize = 12.5f
+                setSingleLine(true)
+                ellipsize = null
                 setTypeface(null, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
                 setTextColor(Color.parseColor(if (isSelected) "#FFFFFF" else "#334155"))
                 setPadding(padH, padV, padH, padV)
@@ -549,9 +560,10 @@ class MainActivity : AppCompatActivity() {
         val inflater = LayoutInflater.from(this)
         for (dest in filtered) {
             val card = inflater.inflate(R.layout.item_destination_card, container, false)
+            card.findViewById<TextView>(R.id.destCategoryIcon).text = categoryIconFor(dest.category)
             card.findViewById<TextView>(R.id.destCategoryBadge).text =
                 dest.category.ifBlank { "Destination" }
-            card.findViewById<TextView>(R.id.destName).text = dest.name
+            card.findViewById<TextView>(R.id.destName).text = NameFormatter.clean(dest.name)
             card.findViewById<TextView>(R.id.destOverview).text =
                 dest.overview.ifBlank { "Tap to view details, timings, and travel routes." }
             card.setOnClickListener { showDestinationDialog(dest) }
@@ -559,7 +571,48 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun categoryIconFor(category: String): String {
+        val c = category.lowercase()
+        return when {
+            c.contains("beach") -> "🏖️"
+            c.contains("temple") || c.contains("religious") -> "🛕"
+            c.contains("mall") || c.contains("shop") -> "🛍️"
+            c.contains("park") || c.contains("eco") -> "🌳"
+            c.contains("museum") || c.contains("library") || c.contains("heritage") -> "🏛️"
+            c.contains("theme") || c.contains("zoo") -> "🎡"
+            else -> "📍"
+        }
+    }
+
+    private fun renderRecentQueries() {
+        val section = findViewById<View>(R.id.recentQueriesSection) ?: return
+        val container = findViewById<LinearLayout>(R.id.recentQueriesContainer) ?: return
+        val prefs = getSharedPreferences("tour_prefs", MODE_PRIVATE)
+        val queries = prefs.getString("tc_recent_queries", "")
+            ?.split("\n")
+            ?.filter { it.isNotBlank() }
+            ?.take(3)
+            ?: emptyList()
+
+        container.removeAllViews()
+        if (queries.isEmpty()) {
+            section.visibility = View.GONE
+            return
+        }
+        section.visibility = View.VISIBLE
+        queries.forEach { q ->
+            UiKit.addMenuRow(container, "🕘", q, "Tap to ask again") {
+                startActivity(
+                    Intent(this, AskSemmozhiActivity::class.java)
+                        .putExtra("EXTRA_INITIAL_QUERY", q)
+                )
+                overridePendingTransition(0, 0)
+            }
+        }
+    }
+
     private fun showDestinationDialog(dest: Destination) {
+        val cleanName = NameFormatter.clean(dest.name)
         val details = buildString {
             if (dest.category.isNotBlank()) append("Category: ${dest.category}\n\n")
             if (dest.overview.isNotBlank()) append("${dest.overview}\n\n")
@@ -573,12 +626,18 @@ class MainActivity : AppCompatActivity() {
         }.trim()
 
         AlertDialog.Builder(this)
-            .setTitle(dest.name)
+            .setTitle(cleanName)
             .setMessage(details.ifBlank { "Verified Chennai destination." })
             .setPositiveButton("Ask Semmozhi") { _, _ ->
                 startActivity(
                     Intent(this, AskSemmozhiActivity::class.java)
-                        .putExtra("EXTRA_INITIAL_QUERY", "Tell me about ${dest.name}")
+                        .putExtra("EXTRA_INITIAL_QUERY", "Tell me about $cleanName")
+                )
+            }
+            .setNeutralButton("Get directions") { _, _ ->
+                startActivity(
+                    Intent(this, AskSemmozhiActivity::class.java)
+                        .putExtra("EXTRA_INITIAL_QUERY", "How do I go to $cleanName?")
                 )
             }
             .setNegativeButton("Close", null)
