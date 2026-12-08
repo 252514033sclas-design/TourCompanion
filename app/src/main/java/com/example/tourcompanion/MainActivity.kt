@@ -553,8 +553,18 @@ class MainActivity : AppCompatActivity() {
         val inflater = LayoutInflater.from(this)
         for (dest in filtered) {
             val card = inflater.inflate(R.layout.item_destination_card, container, false)
-            card.findViewById<ImageView>(R.id.destImage).setImageResource(destinationImageFor(dest))
-            card.findViewById<TextView>(R.id.destCategoryIcon).text = categoryIconFor(dest.category)
+            val imgView = card.findViewById<ImageView>(R.id.destImage)
+            val iconView = card.findViewById<TextView>(R.id.destCategoryIcon)
+            val imgResId = destinationImageFor(dest)
+            if (imgResId != 0) {
+                imgView.setImageResource(imgResId)
+                imgView.visibility = View.VISIBLE
+                iconView.visibility = View.GONE
+            } else {
+                imgView.visibility = View.GONE
+                iconView.text = categoryIconFor(dest.category)
+                iconView.visibility = View.VISIBLE
+            }
             card.findViewById<TextView>(R.id.destCategoryBadge).text =
                 dest.category.ifBlank { "Destination" }
             card.findViewById<TextView>(R.id.destName).text = NameFormatter.clean(dest.name)
@@ -566,21 +576,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun destinationImageFor(dest: Destination): Int {
-        if (dest.id > 0) {
-            val resId = resources.getIdentifier("dest_${dest.id}", "drawable", packageName)
-            if (resId != 0) return resId
-        }
-        val text = "${dest.name} ${dest.category} ${dest.searchTags}".lowercase()
-        return when {
-            text.contains("church") || text.contains("basilica") || text.contains("santhome") || text.contains("st. thomas") -> R.drawable.place_church
-            text.contains("beach") || text.contains("harbour") || text.contains("marina") || text.contains("elliot") || text.contains("covelong") -> R.drawable.place_beach
-            text.contains("temple") || text.contains("mosque") || text.contains("kapaleeshwarar") || text.contains("parthasarathy") || text.contains("vadapalani") || text.contains("religious") -> R.drawable.place_temple
-            text.contains("mall") || text.contains("shop") || text.contains("bazaar") || text.contains("sowcarpet") || text.contains("express avenue") || text.contains("phoenix") -> R.drawable.place_shopping
-            text.contains("zoo") || text.contains("boat") || text.contains("muttukadu") || text.contains("theme") -> R.drawable.place_zoo
-            text.contains("park") || text.contains("garden") || text.contains("eco") || text.contains("nature") || text.contains("marsh") || text.contains("poonga") -> R.drawable.place_nature
-            text.contains("museum") || text.contains("library") || text.contains("planetarium") || text.contains("science") || text.contains("kalakshetra") || text.contains("dakshinachitra") -> R.drawable.place_museum
-            else -> R.drawable.place_heritage
-        }
+        if (dest.id <= 0) return 0
+        return resources.getIdentifier("dest_${dest.id}", "drawable", packageName)
     }
 
     private fun categoryIconFor(category: String): String {
