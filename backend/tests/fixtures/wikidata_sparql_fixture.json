@@ -1,0 +1,21 @@
+{
+  "results": {
+    "bindings": [
+      {
+        "item": { "type": "uri", "value": "http://www.wikidata.org/entity/Q673659" },
+        "itemLabel": { "type": "literal", "value": "Marina Beach" },
+        "taLabel": { "type": "literal", "value": "மெரீனா கடற்கரை" },
+        "hiLabel": { "type": "literal", "value": "मरीना बीच" },
+        "coord": { "type": "literal", "value": "Point(80.2837 13.0542)" },
+        "osmRel": { "type": "literal", "value": "123456" }
+      },
+      {
+        "item": { "type": "uri", "value": "http://www.wikidata.org/entity/Q999001" },
+        "itemLabel": { "type": "literal", "value": "Drift Shrine" },
+        "taLabel": { "type": "literal", "value": "டிரிஃப்ட் கோயில்" },
+        "hiLabel": { "type": "literal", "value": "ड्रिफ्ट मंदिर" },
+        "coord": { "type": "literal", "value": "Point(80.1800 13.1200)" }
+      }
+    ]
+  }
+}

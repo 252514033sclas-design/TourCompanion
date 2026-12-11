@@ -3,6 +3,7 @@
 header('Content-Type: application/json');
 
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../auth_token.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -43,7 +44,7 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
 }
 
 $stmt = $conn->prepare(
-    "SELECT id, name, email, password_hash, language
+    "SELECT id, name, email, password_hash, language, is_admin
      FROM users
      WHERE email = ?
      LIMIT 1"
@@ -83,13 +84,17 @@ if (!password_verify($password, $user['password_hash'])) {
     exit;
 }
 
+$token = issue_auth_token($user);
+
 echo json_encode([
     "status" => "ok",
     "message" => "Login successful",
+    "token" => $token,
     "user" => [
         "id" => $user['id'],
         "name" => $user['name'],
         "email" => $user['email'],
-        "language" => $user['language']
+        "language" => $user['language'],
+        "is_admin" => (int)$user['is_admin']
     ]
 ]);
