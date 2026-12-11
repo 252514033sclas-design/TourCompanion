@@ -27,3 +27,7 @@ extracted_slides.json
 slides_summary.txt
 apply_all_fixes.ps1
 fine_tuning.ps1
+
+# Scraped raw HTML snapshots & logs
+backend/scrapers/snapshots/
+backend/scrapers/logs/

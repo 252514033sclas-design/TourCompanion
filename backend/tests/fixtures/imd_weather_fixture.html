@@ -1,0 +1,780 @@
+<!doctype html>
+
+<script async src="https://www.googletagmanager.com/gtag/js?id=UA-157746104-1"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'UA-157746104-1');
+</script>
+
+<html lang="en">   
+   <head>     
+      <title>IMD chennai | Todays Weather Report</title>
+      <script async src="https://www.googletagmanager.com/gtag/js?id=UA-143177612-1"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'UA-143177612-1');
+</script>
+
+ 
+      <meta charset="utf-8">
+      <meta name="robots" content="noodp">
+      <meta name="viewport" id="viewport" content="width=device-width">
+      <meta http-equiv="X-UA-Compatible" content="IE=edge">
+      
+      <meta http-equiv="content-type" content="text/html;charset=UTF-8" /> 
+      <meta name="keywords" content="IMD">
+      
+          
+      <link rel="stylesheet" href="https://mausam.imd.gov.in/chennai/css/home.css" type="text/css">
+      
+      <link rel="shortcut icon" href="https://mausam.imd.gov.in/ico/favicon.png">
+    
+      
+
+      <link rel="stylesheet" href="css/all.css" />
+
+      <style type="text/css" media="screen">
+
+         .sun-rise{
+            background-image: url('img/sunrise.jpg');
+           }
+           
+           .sun-set{
+               background-image: url('img/sunset.jpg');
+           }
+           
+
+           .moon-rise{
+               background-image: url('img/moonrise.jpg');
+           }
+           
+
+
+           .moon-set{
+               background-image: url('img/moonset.jpg');
+           }
+           
+
+           .moon-set p span, .moon-rise p span, .sun-set p span, .sun-rise p span{
+             background-color: #0000008a;
+             padding:5px;
+           }
+
+           .moon-set p, .moon-rise p, .sun-set p, .sun-rise p{
+                   color: #fff;
+                   padding-left: 10px;
+                   font-weight: 400;
+                   line-height: 36.5px;
+                   bottom: 0px !important;
+                   font-family: sans-serif;
+                   font-size: 14px;
+                   margin:0;
+
+           }
+
+           .right-box-equal{
+               height: 38px;
+               margin-bottom: 5px;
+           }
+         
+      </style>
+      <link href="https://fonts.googleapis.com/css?family=Signika" rel="stylesheet">
+
+	<style type="text/css">
+
+.btn_csv{
+	margin-right:5%;
+	float: right;
+}
+</style>
+
+   </head>
+   <body>
+	<script>
+	function myFunction(name) 
+	{
+		var myWindow = window.open(""); 
+		myWindow.document.write("<iframe id=iFrame src='"+name+"' width='1200' height='900' ></iframe>");
+		myWindow.document.title = 'PDF';
+	}
+	</script>
+
+	<script>
+        function printDiv() {
+            var divContents = document.getElementById("images1").innerHTML;
+            var a = window.open('', '', 'height=500, width=500');
+            a.document.write('<html>');
+			a.document.write('<head><style> .bold{font-weight:bold;} .center{text-align:center;} table, td, th{border: 1px solid black;border-collapse: collapse;margin-left: auto;margin-right: auto; text-align:center;} #leftbox {float:left; width:25%;height:125px;} #middlebox{float:left; width:70%;height:125px;} #rightbox{float:left; width:5%;height:125px;}</style></head>');
+			
+            a.document.write('<body > <div style="border: none; margin-left:40px; margin-right:40px;"><div><div id = "leftbox"><img src="/img/imd_logo_enamble.png" alt="IMD" width="80" height="100"> </div><div id = "middlebox" class="center"><h3>Meteorological Center Chennai <br>India Meteorological Department<br>Ministry of Earth Sciences</h3> </div><br>');
+			
+            a.document.write(divContents);
+            a.document.write('</body></html>');
+            a.document.close();
+            a.print();
+        }
+    </script>
+	
+     <!--This cover the whole page -->
+      <div id="pageheight">
+      <!--This cover the website page -->
+         <div id="pagewrap">
+           
+                
+<script async src="https://www.googletagmanager.com/gtag/js?id=UA-157746104-1"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'UA-157746104-1');
+</script>
+<script>
+ function changeLang(){
+  document.getElementById('form_lang').submit();
+ }
+ </script>
+<header id="header">
+   <div class="l_content">
+      <div id="header-logo"><a id="logo" href="#."><img src="https://mausam.imd.gov.in/imd_latest/contents/img/logo-india-big.png" alt="India Meteorological Department" width="80" height="110" style="z-index: 1;"></a>
+      
+     <div style="width:500px">
+<h1 style="color:#FFF; text-align:center; font-size:11px; padding-top:0px; padding-left:0px; font-weight:200">  Ministry of Earth Sciences</h1>
+<h1 style="color:#FFF; text-align:center; font-size:13px; padding-top:0px; padding-left:0px; font-weight:200">India Meteorological Department</h1>
+<h1 style="color:#FFF; text-align:center; font-size:13px; padding-top:0px; padding-left:0px; font-weight:200"> REGIONAL METEOROLOGICAL CENTRE CHENNAI</h1>
+
+
+
+
+</div>
+      
+      
+      </div>
+      <div id="header-main">
+         <div class="l_top">
+          
+            <div id="header-search">
+
+         
+  <!-- Language -->
+ <form method='get' action='' id='form_lang' >
+  <select name='lang' onchange='changeLang();' >
+   <option value='en'  selected >English</option>
+   <option value='hi'  >Hindi</option>
+  </select>
+ </form>
+          </div>
+            
+ <div id="social_media" >
+
+         
+			
+</div>
+         
+         <div class="l_bottom" >
+            <ul class="sf-menu">             
+              
+<li class="no-menu"><a href="https://mausam.imd.gov.in/chennai" title="Home"><img src="https://mausam.imd.gov.in/chennai/img/home.gif" height="18"/></a></li>                      
+                       
+<!--<li  class="no-menu"><a href="http://mumbairain.tropmet.res.in/" target=_blank>Monsoon Online</a></li>-->
+			   
+			<div class="sf-menu-pointer"></div>
+
+<li  class="no-menu"><a href="https://mausam.imd.gov.in/chennai/aboutus.php" >About Us</a></li>
+			   
+			<div class="sf-menu-pointer"></div>
+
+<li  class="no-menu"><a href="https://mausam.imd.gov.in/chennai/mcdata/contact_details.pdf">Contact Us</a></li>
+			   
+			<div class="sf-menu-pointer"></div>
+
+<li  class="no-menu"><a href="https://mausam.imd.gov.in/chennai/mcdata/data_supply.pdf" target="_blank">Data Supply</a></li>
+			   
+			<div class=""></div>	
+
+
+<li  class="no-menu"><a href="https://mausam.imd.gov.in/chennai/mcdata/press.pdf">Press</a></li>
+
+
+<li  class="no-menu"><a href="https://mausam.imd.gov.in/chennai/rti.php" target="_blank">RTI </a></li>
+			   
+			<div class="sf-menu-pointer"></div>
+			   
+
+
+<li id="sf-menu-vic">
+                <abbr ><a href="#.">Others</a></abbr>
+                  <ul>
+                     <li class="accessible">
+                        <h2 class="accessible">Press</h2></li>          	
+                    
+					
+
+					<li><a href="https://mausam.imd.gov.in/imd_latest/contents/faq.php" target="_blank">FAQs</a></li>
+					<li><a href="https://mausam.imd.gov.in/chennai/disclaimer.php" target="_blank">Disclaimer</a></li>
+					
+
+                                        
+                  </ul>
+                  <div class="sf-menu-pointer"></div>
+               
+               </li>
+
+      
+              
+
+
+
+            </ul>
+
+
+
+
+
+
+
+
+
+         </div>
+      </div>
+      <div id="second_logo">
+      <a href="#."><img src="https://mausam.imd.gov.in/imd_latest/img/imd_logo_enamble.png" alt="India Meteorological Department"></a>
+      </div>
+   </div>
+</header>            <div id="columns">
+                         <div id="columns">
+            
+            <!-- This section shows the warning links and specialized forecasts dropdown-->
+           
+<section id="content">
+   <div id="current">
+      <div id="warning_content">
+         <h2>Warnings</h2>
+         <ul >
+            <li><a href="https://mausam.imd.gov.in/imd_latest/contents/subdivisionwise-warning_mc.php?id=24" title="Subdivision Wise" class="tip" style="font-size:12px;">Subdivision Wise</a>
+&nbsp;&nbsp;&nbsp;<a href="https://mausam.imd.gov.in/imd_latest/contents/districtwise-warning_mc.php?id=26" title="District Wise" class="tip"  style="font-size:12px;">District Wise</a></li>
+           
+         </ul>
+      </div>
+      <div id="nowcast_content"  >
+          <h2>Nowcast</h2>
+         <ul>
+             <li><a href="https://mausam.imd.gov.in/imd_latest/contents/districtwisewarnings_mc.php?id=26" title="District Wise" class="tip"  style="font-size:12px;">District Wise</a>
+&nbsp;&nbsp;&nbsp;<a href="https://mausam.imd.gov.in/imd_latest/contents/stationwise-nowcast-warning_mc.php?id=26" title="Station Wise" class="tip"  style="font-size:12px;">Station Wise</a></li>
+         </ul>
+      </div>
+
+      <div id="nowcast_content2" >
+          <h2>Weather Observations</h2>
+         <ul>
+             <li><a href="https://mausam.imd.gov.in/imd_latest/contents/Todaysweather_mc.php?id=26" title="Temperature" class="tip"  style="font-size:12px;">Daily</a>
+&nbsp;&nbsp;&nbsp;<a href="http://aws.imd.gov.in:8091/state/TAMIL_NADU"target="_blank" title="Temperature" class="tip"  style="font-size:12px;">AWS</a></li>
+
+
+         </ul>
+      </div>
+
+   </div>
+   
+   <div>
+   <div class="other" >
+      <ul class="sf-menu">
+         <li class="closed">
+           <a href="#" class="nonclick"> Specialised Forecast</a>
+             <ul>
+			 <!--<li class=""><a href="https://mausam.imd.gov.in/chennai/mcdata/fishermen.pdf"target="_blank">Fishermen Warning</a></li>			 
+			 <li class=""><a href="https://mausam.imd.gov.in/chennai/mcdata/coastal.pdf"target="_blank">Coastal Bulletin</a></li>
+			 <li class=""><a href="https://mausam.imd.gov.in/chennai/mcdata/thunderstorm.pdf"target="_blank">SpecialisedThunderstorm Warning (Regional)</a></li> 
+			 <li class=""><a href="https://mausam.imd.gov.in/chennai/mcdata/temperature.pdf"target="_blank">Temperature  Warning (Regional)</a></li>
+			 <li class=""><a href="https://mausam.imd.gov.in/chennai/mcdata/fog.pdf"target="_blank">Fog Warning (Regional)</a></li>-->
+			 <li class=""><a href="https://mausam.imd.gov.in/chennai/mcdata/port.pdf"target="_blank">Port Warning</a></li>
+			 <li class=""><a href="https://mausam.imd.gov.in/chennai/mcdata/highway.pdf" target=_blank>Highway Forecast </a></li>
+			 <li class=""><a href="https://internal.imd.gov.in/pages/city_weather_main_mausam.php" target=_blank>City Forecast</a></li>
+			 <li class=""><a href="https://mausam.imd.gov.in/imd_latest/contents/monsoon.php" target=_blank>Monsoon Forecast </a></li>
+			 <li class=""><a href="https://mausam.imd.gov.in/imd_latest/contents/cyclone.php" target=_blank>Cyclone</a></li>
+               
+               
+             </ul>
+            
+         </li>
+      </ul>
+      
+   </div> 
+   
+  
+ 
+</section>
+
+
+                      
+           
+              <section id="middle">
+			  				  				 
+
+                <div class="middle_content" id="images">
+				<!-- Buttons--><button class="btn_csv" onclick="printDiv()">Print</button>
+		<div style="text-align: center" id="images1">
+		
+		<h3 style="color:red; text-align: center; font-size: 18px;">Today's Weather Report (Reported on 0830 IST)</h3>
+			 
+                  
+				  
+                  <hr />
+
+                 <table><tr bgcolor="#e0e0e0" align="left"><td colspan=8>Date: 2026-12-11</td></tr><tr><td width=15% align="left">Station</td><td width=10%>Max Temp (<sup>o</sup>C)</td><td width=10%>Dep. from Normal</td><td width=10%>Min Temp (<sup>o</sup>C)</td><td width=10%>Dep. from Normal</td><td width=10%>RH at 0830IST</td><td width=10%>RH at 1730IST</td>
+	<td width=10%>Rainfall (mm) </td>
+    <tr bgcolor="#e0e0e0"><td align="left">ADIRAMAPATTINAM</td><td>31.5 (10/12)</td><td>1.6</td><td>22.0</td><td>0.1</td><td>82</td><td>77 (10/12)</td><td>NIL</td></tr><tr bgcolor="#FFFFFF"><td align="left">ARIYALUR</td><td>30.5 (10/12)</td><td>-0.2</td><td>NA</td><td>--</td><td>--</td><td>72 (10/12)</td><td>NA</td></tr><tr bgcolor="#e0e0e0"><td align="left">ARUPPUKOTTAI</td><td>30.9 (10/12)</td><td>--</td><td>NA</td><td>--</td><td>--</td><td>--</td><td>NA</td></tr><tr bgcolor="#FFFFFF"><td align="left">CHENNAI-ENNORE</td><td>29.6 (10/12)</td><td>--</td><td>NA</td><td>--</td><td>--</td><td>--</td><td>NA</td></tr><tr bgcolor="#e0e0e0"><td align="left">CHENNAI-MADHAVARAM</td><td>30.3 (10/12)</td><td>--</td><td>NA</td><td>--</td><td>--</td><td>--</td><td>NA</td></tr><tr bgcolor="#FFFFFF"><td align="left">CHENNAI-MEENAMBAKKAM</td><td>30.7 (10/12)</td><td>1.3</td><td>22.3</td><td>0.5</td><td>85</td><td>61 (10/12)</td><td>NIL</td></tr><tr bgcolor="#e0e0e0"><td align="left">CHENNAI-NUNGAMBAKKAM</td><td>30.1 (10/12)</td><td>0.6</td><td>21.4</td><td>-0.7</td><td>75</td><td>67 (10/12)</td><td>NIL</td></tr><tr bgcolor="#FFFFFF"><td align="left">COIMBATORE</td><td>29.7 (10/12)</td><td>0.1</td><td>18.4</td><td>-1.3</td><td>78</td><td>48 (10/12)</td><td>NIL</td></tr><tr bgcolor="#e0e0e0"><td align="left">COONOOR</td><td>23.0 (10/12)</td><td>3.1</td><td>NA</td><td>--</td><td>--</td><td>35 (10/12)</td><td>NA</td></tr><tr bgcolor="#FFFFFF"><td align="left">DHARMAPURI</td><td>28.5 (10/12)</td><td>0.9</td><td>19.0</td><td>0.5</td><td>82</td><td>53 (10/12)</td><td>NIL</td></tr><tr bgcolor="#e0e0e0"><td align="left">KANYAKUMARI</td><td>32.0 (10/12)</td><td>1.4</td><td>25.3</td><td>1.3</td><td>62</td><td>59 (10/12)</td><td>NIL</td></tr><tr bgcolor="#FFFFFF"><td align="left">KARAIKAL</td><td>29.6 (10/12)</td><td>0.7</td><td>22.5</td><td>-0.3</td><td>91</td><td>84 (10/12)</td><td>NIL</td></tr><tr bgcolor="#e0e0e0"><td align="left">KODAIKANAL</td><td>18.5 (10/12)</td><td>0.9</td><td>11.5</td><td>2.2</td><td>77</td><td>74 (10/12)</td><td>NIL</td></tr><tr bgcolor="#FFFFFF"><td align="left">MADURAI</td><td>33.5 (10/12)</td><td>3.1</td><td>NA</td><td>--</td><td>--</td><td>52 (10/12)</td><td>NA</td></tr><tr bgcolor="#e0e0e0"><td align="left">NAGAPATTINAM</td><td>30.7 (10/12)</td><td>1.4</td><td>NA</td><td>--</td><td>--</td><td>80 (10/12)</td><td>NA</td></tr><tr bgcolor="#FFFFFF"><td align="left">OOTY</td><td>23.4 (10/12)</td><td>--</td><td>NA</td><td>--</td><td>--</td><td>31 (10/12)</td><td>NA</td></tr><tr bgcolor="#e0e0e0"><td align="left">PALAYANKOTTAI</td><td>30.5 (10/12)</td><td>0.1</td><td>NA</td><td>--</td><td>--</td><td>68 (10/12)</td><td>NA</td></tr><tr bgcolor="#FFFFFF"><td align="left">PAMBAN</td><td>30.2 (10/12)</td><td>1.1</td><td>25.0</td><td>0.4</td><td>83</td><td>80 (10/12)</td><td>NIL</td></tr><tr bgcolor="#e0e0e0"><td align="left">PONDICHERRY</td><td>30.2 (10/12)</td><td>--</td><td>NA</td><td>--</td><td>--</td><td>--</td><td>NA</td></tr><tr bgcolor="#FFFFFF"><td align="left">PUDUCHERRY KVK</td><td>31.0 (10/12)</td><td>--</td><td>NA</td><td>--</td><td>--</td><td>--</td><td>NA</td></tr><tr bgcolor="#e0e0e0"><td align="left">RAMNADU</td><td>29.3 (10/12)</td><td>--</td><td>NA</td><td>--</td><td>--</td><td>--</td><td>NA</td></tr><tr bgcolor="#FFFFFF"><td align="left">SALEM</td><td>31.8 (10/12)</td><td>1.3</td><td>18.9</td><td>-0.9</td><td>81</td><td>46 (10/12)</td><td>NIL</td></tr><tr bgcolor="#e0e0e0"><td align="left">SANDHIYUR</td><td>31.4 (10/12)</td><td>--</td><td>NA</td><td>--</td><td>--</td><td>--</td><td>NA</td></tr><tr bgcolor="#FFFFFF"><td align="left">SIRUGAMANI</td><td>31.4 (10/12)</td><td>--</td><td>NA</td><td>--</td><td>--</td><td>--</td><td>NA</td></tr><tr bgcolor="#e0e0e0"><td align="left">TIRUCHIRAPALLI</td><td>31.3 (10/12)</td><td>1.5</td><td>NA</td><td>--</td><td>--</td><td>56 (10/12)</td><td>NA</td></tr><tr bgcolor="#FFFFFF"><td align="left">TIRUR</td><td>30.1 (10/12)</td><td>--</td><td>NA</td><td>--</td><td>--</td><td>--</td><td>NA</td></tr><tr bgcolor="#e0e0e0"><td align="left">TONDI</td><td>31.0 (10/12)</td><td>1.2</td><td>NA</td><td>--</td><td>--</td><td>72 (10/12)</td><td>NA</td></tr><tr bgcolor="#FFFFFF"><td align="left">VELLORE</td><td>31.0 (10/12)</td><td>2.2</td><td>NA</td><td>--</td><td>--</td><td>63 (10/12)</td><td>NA</td></tr><tr bgcolor="#e0e0e0"><td align="left">VIRDHACHALAM</td><td>30.4 (10/12)</td><td>--</td><td>NA</td><td>--</td><td>--</td><td>--</td><td>NA</td></tr><tr bgcolor="#FFFFFF"><td align="left">YERCAUD</td><td>25.0 (10/12)</td><td>--</td><td>12.0</td><td>--</td><td>90</td><td>82 (10/12)</td><td>NIL</td></tr></table> 
+		</div>
+                </div>
+               </section>
+
+               
+
+             
+              
+               <div class="clr"></div>
+            </div>
+         
+          <link href="https://mausam.imd.gov.in/responsive/css/style.css" rel="stylesheet">
+<style>
+.footer {
+    border-top: 1px solid #ddd;
+    padding: 35px 0 15px;
+    background: #fff;
+}
+
+.footer-container {
+    width: 100%;
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0 20px;
+    box-sizing: border-box;
+}
+
+
+/* =========================
+   4 COLUMN FOOTER
+   ========================= */
+
+.footer-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 30px;
+}
+
+.footer-column {
+    min-width: 0;
+}
+
+.footer-widget {
+    height: 100%;
+}
+
+
+/* =========================
+   HEADINGS
+   ========================= */
+
+.footer-title {
+    margin: 0 0 12px;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.footer-title a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.footer-title a:hover {
+    text-decoration: underline;
+}
+
+
+/* =========================
+   BODY TEXT
+   ========================= */
+
+.footer-body {
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.footer-address {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.footer-address a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.footer-address a:hover {
+    text-decoration: underline;
+}
+
+
+/* =========================
+   MEDIA QUERY TIMING
+   ========================= */
+
+.footer-subtitle {
+    margin: 0 0 12px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+
+/* =========================
+   SPECIALISED PRODUCTS
+   ========================= */
+
+.footer-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.footer-list li {
+    margin-bottom: 8px;
+}
+
+.footer-list a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.footer-list a:hover {
+    text-decoration: underline;
+}
+
+.footer-list img {
+    width: auto;
+    height: 20px;
+    vertical-align: middle;
+}
+
+
+/* =========================
+   SOCIAL MEDIA
+   ========================= */
+
+.footer-social {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-top: 30px;
+}
+
+.social-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    text-decoration: none;
+    font-size: 18px;
+}
+
+
+/* =========================
+   COPYRIGHT
+   ========================= */
+
+.footer-copyright {
+    margin: 18px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid #ddd;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+
+/* =========================
+   TABLET
+   ========================= */
+
+@media (max-width: 1000px) {
+
+    .footer-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 30px 25px;
+    }
+
+}
+
+
+/* =========================
+   MOBILE
+   ========================= */
+
+@media (max-width: 600px) {
+
+    .footer {
+        padding: 30px 0 15px;
+    }
+
+    .footer-container {
+        padding: 0 15px;
+    }
+
+    .footer-grid {
+        grid-template-columns: 1fr;
+        gap: 25px;
+    }
+
+    .footer-title {
+        font-size: 16px;
+    }
+
+}
+</style>
+<section class="footer">
+    <div class="footer-container">
+
+        <div class="footer-grid">
+
+            <!-- Column 1: Contact Us -->
+            <div class="footer-column">
+                <div class="footer-widget">
+
+                    <h3 class="footer-title">
+                        <a href="https://mausam.imd.gov.in/chennai/mcdata/contact_details.pdf"
+                           target="_blank"
+                           rel="noopener noreferrer">
+                            Contact Us
+                        </a>
+                        <br>
+                        Weather-Related Queries for public
+                    </h3>
+
+                    <div class="footer-body">
+                        <p class="footer-address">
+                            Regional Weather Forecasting Centre<br>
+                            India Meteorological Department (IMD)<br>
+                            Nungambakkam, Chennai – 600006<br>
+                            Contact:
+                            <a href="tel:044-28271951">044-28271951</a>
+                            <br>
+                            <a href="tel:044-28246048">044-28246048</a> (24 x7)
+                            <br>
+                            <a href="tel:+917825848914">+91 7825848914</a>
+                            <br>
+                            Email: acwctp[at]gmail[dot]com
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Column 2: Media Queries -->
+            <div class="footer-column">
+                <div class="footer-widget">
+
+                    <h3 class="footer-title">
+                        Weather-Related Queries for Media
+                    </h3>
+
+                    <h4 class="footer-subtitle">
+                        Query Timings: 09:30 AM to 06:00 PM
+                    </h4>
+
+                    <div class="footer-body">
+                        <p class="footer-address">
+                            Dr. V. R. Durai, Scientist-F<br>
+                            Office:
+                            <a href="tel:044-28246037">044-28246037</a><br>
+                            Mobile:
+                            <a href="tel:+919868362417">+91 9868362417</a><br>
+                            Email: durai[dot]imd[at]gmail[dot]com
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+
+
+            <!-- Column 3: Current Weather Queries -->
+            <div class="footer-column">
+                <div class="footer-widget">
+
+                    <h3 class="footer-title">
+                        Weather Data-Related Queries
+                    </h3>
+
+                    <div class="footer-body">
+                        <p class="footer-address">
+                            Dr. Arvind Kumar, Scientist-D<br>
+                            Office:
+                            <a href="tel:044-28246072">044-28246072</a><br>
+                            Mobile:
+                            <a href="tel:+91-7452882111">+91-7452882111</a><br>
+                            Email: arvindmausam[at]gmail[dot]com
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+
+
+            <!-- Column 4: Specialised Products -->
+            <div class="footer-column">
+                <div class="footer-widget">
+
+                    <h3 class="footer-title">
+                        Specialised Products
+                    </h3>
+
+                    <div class="footer-body">
+
+                        <ul class="footer-list">
+
+                            <li>
+                                MAUSAM :
+                                <a href="https://play.google.com/store/apps/details?id=com.imd.masuam"
+                                   target="_blank"
+                                   rel="noopener noreferrer">
+                                    <img src="https://mausam.imd.gov.in/responsive/img/icons/android.png"
+                                         alt="ANDROID">
+                                </a>
+                                &nbsp;|&nbsp;
+                                <a href="https://apps.apple.com/us/app/id1522893967"
+                                   target="_blank"
+                                   rel="noopener noreferrer">
+                                    <img src="https://mausam.imd.gov.in/responsive/img/icons/apple.png"
+                                         alt="APPLE">
+                                </a>
+                                |
+                                <a href="https://mausam.imd.gov.in/responsive/videos/mausam_app_v1.mp4"
+                                   target="_blank"
+                                   rel="noopener noreferrer">
+                                    Video
+                                </a>
+                            </li>
+
+                            <li>
+                                Meghdoot Agro :
+                                <a href="https://play.google.com/store/apps/details?id=com.aas.meghdoot"
+                                   target="_blank"
+                                   rel="noopener noreferrer">
+                                    <img src="https://mausam.imd.gov.in/responsive/img/icons/android.png"
+                                         alt="ANDROID">
+                                </a>
+                                &nbsp;|&nbsp;
+                                <a href="https://apps.apple.com/in/app/meghdoot/id1474048155"
+                                   target="_blank"
+                                   rel="noopener noreferrer">
+                                    <img src="https://mausam.imd.gov.in/responsive/img/icons/apple.png"
+                                         alt="APPLE">
+                                </a>
+                                |
+                                <a href="https://mausam.imd.gov.in/responsive/videos/meghdoot_app.mp4"
+                                   target="_blank"
+                                   rel="noopener noreferrer">
+                                    Video
+                                </a>
+                            </li>
+
+                            <li>
+                                Damini Lightning :
+                                <a href="https://play.google.com/store/apps/details?id=com.lightening.live.damini"
+                                   target="_blank"
+                                   rel="noopener noreferrer">
+                                    <img src="https://mausam.imd.gov.in/responsive/img/icons/android.png"
+                                         alt="ANDROID">
+                                </a>
+                                &nbsp;|&nbsp;
+                                <a href="https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewSoftware?id=1502385645"
+                                   target="_blank"
+                                   rel="noopener noreferrer">
+                                    <img src="https://mausam.imd.gov.in/responsive/img/icons/apple.png"
+                                         alt="APPLE">
+                                </a>
+                            </li>
+
+                            <li>
+                                UMANG :
+                                <a href="https://play.google.com/store/apps/details?id=in.gov.umang.negd.g2c"
+                                   target="_blank"
+                                   rel="noopener noreferrer">
+                                    <img src="https://mausam.imd.gov.in/responsive/img/icons/android.png"
+                                         alt="ANDROID">
+                                </a>
+                                &nbsp;|&nbsp;
+                                <a href="https://apps.apple.com/in/app/umang/id1236448857"
+                                   target="_blank"
+                                   rel="noopener noreferrer">
+                                    <img src="https://mausam.imd.gov.in/responsive/img/icons/apple.png"
+                                         alt="APPLE">
+                                </a>
+                            </li>
+
+                        </ul>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- Social Media -->
+        <div class="footer-social">
+
+            <a href="https://www.facebook.com/acwcChennai/"
+               class="social-link facebook"
+               title="Facebook"
+               target="_blank"
+               rel="noopener noreferrer">
+                <i class="bi bi-facebook"></i>
+            </a>
+
+            <a href="https://twitter.com/ChennaiRmc"
+               class="social-link twitter"
+               title="Twitter"
+               target="_blank"
+               rel="noopener noreferrer">
+                <i class="bi bi-twitter"></i>
+            </a>
+
+        </div>
+
+
+        <!-- Copyright -->
+        <p class="footer-copyright">
+            &copy; Copyright 2026,
+            Regional Meteorological Centre, Chennai<br>
+            India Meteorological Department<br>
+            Ministry of Earth Sciences, New Delhi, India
+        </p>
+
+    </div>
+</section>
+         
+    </div>
+        
+       
+        
+        
+        
+      </div>
+
+ 
+ 
+
+
+
+      
+   </body>
+  
+</html>     
