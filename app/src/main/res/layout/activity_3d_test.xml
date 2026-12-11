@@ -9,15 +9,16 @@
 
     <!-- Header -->
     <LinearLayout
+        android:tag="header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_header"
         android:gravity="center_horizontal"
         android:orientation="vertical"
         android:paddingStart="20dp"
-        android:paddingTop="16dp"
+        android:paddingTop="@dimen/header_pad_top"
         android:paddingEnd="20dp"
-        android:paddingBottom="16dp">
+        android:paddingBottom="@dimen/header_pad_bottom">
 
         <TextView
             style="@style/Text.Tour.Title"
@@ -58,7 +59,7 @@
 
                 <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="260dp">
+                    android:layout_height="@dimen/scene3d_height">
 
                     <io.github.sceneview.SceneView
                         android:id="@+id/sceneView3D"

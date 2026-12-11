@@ -4,6 +4,8 @@ import android.Manifest
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -11,6 +13,7 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.util.LruCache
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.EditText
@@ -28,6 +31,13 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
 
@@ -56,6 +66,14 @@ class MainActivity : AppCompatActivity() {
     private var exploreSearchQuery: String = ""
     private var exploreDestinationsLoaded = false
     private var exploreDestinationsLoading = false
+
+    private val destThumbCache: LruCache<Int, Bitmap> by lazy {
+        val maxKb = (Runtime.getRuntime().maxMemory() / 1024L).toInt()
+        val cacheKb = (maxKb / 16).coerceIn(2048, 8192)
+        object : LruCache<Int, Bitmap>(cacheKb) {
+            override fun sizeOf(key: Int, value: Bitmap): Int = value.byteCount / 1024
+        }
+    }
 
     private val locationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
@@ -97,6 +115,16 @@ class MainActivity : AppCompatActivity() {
         setUpHome()
         renderRecentQueries()
         startBreathingAnimation()
+
+        val savedTabId = savedInstanceState?.getInt("tc_current_tab_id", R.id.nav_home) ?: R.id.nav_home
+        if (savedTabId != R.id.nav_home) {
+            bottomNav.selectedItemId = savedTabId
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("tc_current_tab_id", currentTabId)
     }
 
     // ---------------------------------------------------------
@@ -113,7 +141,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
         tile(R.id.quickTips, TipsHubActivity::class.java)
-        tile(R.id.quickPhrases, UsefulPhrasesActivity::class.java)
         tile(R.id.quickPacking, PackingActivity::class.java)
         tile(R.id.quickHelplines, HelplinesActivity::class.java)
     }
@@ -160,15 +187,11 @@ class MainActivity : AppCompatActivity() {
 
         val explore = findViewById<LinearLayout>(R.id.exploreContainer)
         row(explore, "🧭", R.string.menu_tips, R.string.menu_tips_sub, TipsHubActivity::class.java)
-        row(explore, "🗣️", R.string.menu_phrases, R.string.menu_phrases_sub, UsefulPhrasesActivity::class.java)
         row(explore, "🎒", R.string.menu_packing, R.string.menu_packing_sub, PackingActivity::class.java)
-        row(explore, "₹", R.string.menu_budget, R.string.menu_budget_sub, BudgetActivity::class.java)
 
         val safety = findViewById<LinearLayout>(R.id.safetyContainer)
         row(safety, "SOS", R.string.menu_emergency, R.string.menu_emergency_sub, EmergencyActivity::class.java, "#E52525")
-        row(safety, "🛡️", R.string.menu_checkin, R.string.menu_checkin_sub, SafetyCheckInActivity::class.java)
         row(safety, "☎️", R.string.menu_helplines, R.string.menu_helplines_sub, HelplinesActivity::class.java)
-        row(safety, "👤", R.string.menu_contact, R.string.menu_contact_sub, MyContactActivity::class.java)
 
         updateProfileData(fetchRemote = true)
 
@@ -195,7 +218,115 @@ class MainActivity : AppCompatActivity() {
             AppServices.travelTipsRepository(applicationContext).syncTips()
         }
 
+        loadImdWeatherStatus()
         setupExploreDestinations()
+    }
+
+    private fun loadImdWeatherStatus() {
+        val tvHomeTemp = findViewById<TextView>(R.id.tvHomeWeatherTemp) ?: return
+        val tvHomeBody = findViewById<TextView>(R.id.tvHomeWeatherBody) ?: return
+        val tvHomePacking = findViewById<TextView>(R.id.tvHomeWeatherPacking) ?: return
+        val tvHomeFooter = findViewById<TextView>(R.id.tvHomeWeatherFooter) ?: return
+        val tvSafetyBody = findViewById<TextView>(R.id.tvSafetyWarningsBody) ?: return
+        val tvSafetyFooter = findViewById<TextView>(R.id.tvSafetyWarningsFooter) ?: return
+
+        val prefs = getSharedPreferences("imd_weather_cache", MODE_PRIVATE)
+        val cachedJson = prefs.getString("last_payload", null)
+        if (!cachedJson.isNullOrBlank()) {
+            renderImdWeatherJson(cachedJson, isOfflineFallback = true, tvHomeTemp, tvHomeBody, tvHomePacking, tvHomeFooter, tvSafetyBody, tvSafetyFooter)
+        }
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val client = OkHttpClient.Builder()
+                    .connectTimeout(6, TimeUnit.SECONDS)
+                    .readTimeout(8, TimeUnit.SECONDS)
+                    .build()
+                val req = Request.Builder()
+                    .url("${AppConfig.BASE_URL}weather-status.php")
+                    .get()
+                    .build()
+                val body = client.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) resp.body?.string() else null
+                }
+                if (!body.isNullOrBlank()) {
+                    val obj = JSONObject(body)
+                    if (obj.optString("status") == "success") {
+                        prefs.edit().putString("last_payload", body).apply()
+                        withContext(Dispatchers.Main) {
+                            renderImdWeatherJson(body, isOfflineFallback = false, tvHomeTemp, tvHomeBody, tvHomePacking, tvHomeFooter, tvSafetyBody, tvSafetyFooter)
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // Keep cached offline fallback if already rendered; otherwise show empty/offline state
+                if (cachedJson.isNullOrBlank()) {
+                    withContext(Dispatchers.Main) {
+                        tvHomeBody.text = "Weather unavailable offline. Connect to server to load IMD Chennai weather."
+                        tvHomeFooter.text = "Updated -- - Source: IMD Chennai"
+                        tvSafetyBody.text = "District warnings unavailable offline."
+                        tvSafetyFooter.text = "Updated -- - Source: IMD Chennai"
+                    }
+                }
+            }
+        }
+    }
+
+    private fun renderImdWeatherJson(
+        jsonStr: String,
+        isOfflineFallback: Boolean,
+        tvHomeTemp: TextView,
+        tvHomeBody: TextView,
+        tvHomePacking: TextView,
+        tvHomeFooter: TextView,
+        tvSafetyBody: TextView,
+        tvSafetyFooter: TextView
+    ) {
+        try {
+            val root = JSONObject(jsonStr)
+            val primary = root.optJSONObject("primary")
+            val updatedDisplay = root.optString("updated_display").ifBlank { root.optString("updated_at", "--") }
+            val sourceName = root.optString("source_name", "IMD Chennai").ifBlank { "IMD Chennai" }
+            val offlineSuffix = if (isOfflineFallback) " (Cached offline)" else ""
+            val footerText = "Updated $updatedDisplay - Source: $sourceName$offlineSuffix"
+
+            if (primary != null) {
+                val tMax = primary.optString("temp_max_c", "--")
+                val tMin = primary.optString("temp_min_c", "--")
+                tvHomeTemp.text = "${tMax}°C"
+                tvHomeBody.text = "${primary.optString("station_name")}: ${primary.optString("forecast_text")} (Min ${tMin}°C)"
+                val pack = root.optString("packing_suggestion")
+                if (pack.isNotBlank()) {
+                    tvHomePacking.visibility = View.VISIBLE
+                    tvHomePacking.text = "Packing tip: $pack"
+                } else {
+                    tvHomePacking.visibility = View.GONE
+                }
+            } else {
+                tvHomeTemp.text = "--°C"
+                tvHomeBody.text = "No IMD Chennai weather observations stored yet."
+                tvHomePacking.visibility = View.GONE
+            }
+            tvHomeFooter.text = footerText
+
+            val warnings = root.optJSONArray("warnings")
+            if (warnings != null && warnings.length() > 0) {
+                val sb = StringBuilder()
+                for (i in 0 until warnings.length()) {
+                    val w = warnings.optJSONObject(i) ?: continue
+                    if (sb.isNotEmpty()) sb.append("\n")
+                    sb.append("• ").append(w.optString("district")).append(": ")
+                        .append(w.optString("warning_type")).append(" — ")
+                        .append(w.optString("warning_text"))
+                }
+                tvSafetyBody.text = sb.toString()
+            } else {
+                tvSafetyBody.text = "No district weather warnings stored yet."
+            }
+            tvSafetyFooter.text = footerText
+        } catch (_: Exception) {
+            // Ignore malformed cache
+        }
     }
 
     private fun row(
@@ -250,8 +381,11 @@ class MainActivity : AppCompatActivity() {
 
         container.addView(header)
 
-        row(container, "🎙️", R.string.menu_voice, R.string.menu_voice_sub, VoiceLabActivity::class.java)
         row(container, "⚙️", R.string.menu_settings, R.string.menu_settings_sub, SettingsActivity::class.java)
+        UiKit.addMenuRow(container, "📊", "Data Sources", "Licences, attribution & sync status") {
+            startActivity(Intent(this, DataSourcesActivity::class.java))
+            overridePendingTransition(0, 0)
+        }
         row(container, "ℹ️", R.string.menu_about, R.string.menu_about_sub, AboutActivity::class.java)
 
         if (loggedIn) {
@@ -551,15 +685,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         val inflater = LayoutInflater.from(this)
+        val thumbTargetPx = resources.getDimensionPixelSize(R.dimen.dest_thumb_size)
         for (dest in filtered) {
             val card = inflater.inflate(R.layout.item_destination_card, container, false)
             val imgView = card.findViewById<ImageView>(R.id.destImage)
             val iconView = card.findViewById<TextView>(R.id.destCategoryIcon)
             val imgResId = destinationImageFor(dest)
             if (imgResId != 0) {
-                imgView.setImageResource(imgResId)
                 imgView.visibility = View.VISIBLE
                 iconView.visibility = View.GONE
+                loadDestinationThumbnail(imgResId, imgView, thumbTargetPx)
             } else {
                 imgView.visibility = View.GONE
                 iconView.text = categoryIconFor(dest.category)
@@ -572,6 +707,49 @@ class MainActivity : AppCompatActivity() {
                 dest.overview.ifBlank { "Tap to view details, timings, and travel routes." }
             card.setOnClickListener { showDestinationDialog(dest) }
             container.addView(card)
+        }
+    }
+
+    private fun loadDestinationThumbnail(resId: Int, target: ImageView, targetPx: Int) {
+        target.tag = resId
+        val cached = destThumbCache.get(resId)
+        if (cached != null && !cached.isRecycled) {
+            target.setImageBitmap(cached)
+            return
+        }
+        target.setImageDrawable(null)
+        lifecycleScope.launch(Dispatchers.IO) {
+            val bmp = decodeSampledBitmap(resId, targetPx, targetPx)
+            if (bmp != null) {
+                destThumbCache.put(resId, bmp)
+                withContext(Dispatchers.Main) {
+                    if (target.tag == resId) {
+                        target.setImageBitmap(bmp)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun decodeSampledBitmap(resId: Int, reqWidth: Int, reqHeight: Int): Bitmap? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeResource(resources, resId, bounds)
+            var inSampleSize = 1
+            if (bounds.outHeight > reqHeight || bounds.outWidth > reqWidth) {
+                val halfH = bounds.outHeight / 2
+                val halfW = bounds.outWidth / 2
+                while ((halfH / inSampleSize) >= reqHeight && (halfW / inSampleSize) >= reqWidth) {
+                    inSampleSize *= 2
+                }
+            }
+            val opts = BitmapFactory.Options().apply {
+                this.inSampleSize = inSampleSize
+                this.inPreferredConfig = Bitmap.Config.RGB_565
+            }
+            BitmapFactory.decodeResource(resources, resId, opts)
+        } catch (_: OutOfMemoryError) {
+            null
         }
     }
 
@@ -597,27 +775,106 @@ class MainActivity : AppCompatActivity() {
         val section = findViewById<View>(R.id.recentQueriesSection) ?: return
         val container = findViewById<LinearLayout>(R.id.recentQueriesContainer) ?: return
         val prefs = getSharedPreferences("tour_prefs", MODE_PRIVATE)
-        val queries = prefs.getString("tc_recent_queries", "")
+        val answersMap = runCatching {
+            JSONObject(prefs.getString("tc_recent_answers", "{}") ?: "{}")
+        }.getOrDefault(JSONObject())
+        val localItems = (prefs.getString("tc_recent_queries", "")
             ?.split("\n")
             ?.filter { it.isNotBlank() }
             ?.take(3)
-            ?: emptyList()
+            ?: emptyList())
+            .map { q -> q to answersMap.optString(q, "") }
 
+        bindRecentQueryRows(section, container, localItems)
+
+        val userId = Session.userId(this)
+        if (Session.isLoggedIn(this) && userId > 0L) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                val remote = fetchRemoteRecentQueries(userId)
+                if (remote.isNotEmpty()) {
+                    val updatedAnswers = JSONObject(answersMap.toString())
+                    remote.forEach { (q, a) ->
+                        if (a.isNotBlank()) updatedAnswers.put(q, a)
+                    }
+                    prefs.edit()
+                        .putString("tc_recent_queries", remote.joinToString("\n") { it.first })
+                        .putString("tc_recent_answers", updatedAnswers.toString())
+                        .apply()
+                    val merged = remote.map { (q, a) -> q to (a.ifBlank { updatedAnswers.optString(q, "") }) }
+                    withContext(Dispatchers.Main) {
+                        bindRecentQueryRows(section, container, merged)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun bindRecentQueryRows(
+        section: View,
+        container: LinearLayout,
+        items: List<Pair<String, String>>
+    ) {
         container.removeAllViews()
-        if (queries.isEmpty()) {
+        if (items.isEmpty()) {
             section.visibility = View.GONE
             return
         }
         section.visibility = View.VISIBLE
-        queries.forEach { q ->
-            UiKit.addMenuRow(container, "🕘", q, "Tap to ask again") {
-                startActivity(
-                    Intent(this, AskSemmozhiActivity::class.java)
-                        .putExtra("EXTRA_INITIAL_QUERY", q)
-                )
+        items.forEach { (q, savedAnswer) ->
+            val sub = if (savedAnswer.isNotBlank()) "Tap to view saved answer" else "Tap to ask again"
+            UiKit.addMenuRow(container, "🕘", q, sub) {
+                val intent = Intent(this, AskSemmozhiActivity::class.java)
+                if (savedAnswer.isNotBlank()) {
+                    intent.putExtra("EXTRA_SAVED_QUERY", q)
+                    intent.putExtra("EXTRA_SAVED_ANSWER", savedAnswer)
+                } else {
+                    intent.putExtra("EXTRA_INITIAL_QUERY", q)
+                }
+                startActivity(intent)
                 overridePendingTransition(0, 0)
             }
         }
+    }
+
+    private fun fetchRemoteRecentQueries(userId: Long): List<Pair<String, String>> {
+        return runCatching {
+            val client = OkHttpClient.Builder()
+                .connectTimeout(5, TimeUnit.SECONDS)
+                .readTimeout(5, TimeUnit.SECONDS)
+                .build()
+            val body = JSONObject()
+                .put("user_id", userId)
+                .put("limit", 3)
+                .toString()
+                .toRequestBody("application/json; charset=utf-8".toMediaType())
+            val req = Request.Builder()
+                .url(AppConfig.RECENT_QUERIES_URL)
+                .post(body)
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return emptyList()
+                val raw = resp.body?.string() ?: return emptyList()
+                val json = JSONObject(raw)
+                val itemsArr = json.optJSONArray("items")
+                if (itemsArr != null) {
+                    val out = ArrayList<Pair<String, String>>(itemsArr.length())
+                    for (i in 0 until itemsArr.length()) {
+                        val obj = itemsArr.optJSONObject(i) ?: continue
+                        val q = obj.optString("question", "").trim()
+                        val a = obj.optString("answer", "").trim()
+                        if (q.isNotEmpty()) out.add(q to a)
+                    }
+                    return out.take(3)
+                }
+                val arr = json.optJSONArray("queries") ?: return emptyList()
+                val out = ArrayList<Pair<String, String>>(arr.length())
+                for (i in 0 until arr.length()) {
+                    val q = arr.optString(i, "").trim()
+                    if (q.isNotEmpty()) out.add(q to "")
+                }
+                out.take(3)
+            }
+        }.getOrDefault(emptyList())
     }
 
     private fun showDestinationDialog(dest: Destination) {

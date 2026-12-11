@@ -67,6 +67,8 @@ class ChatAdapter(
     class UserViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val text: TextView = itemView.findViewById(R.id.userBubbleText)
         fun bind(item: ChatMessage.UserText) {
+            val dm = itemView.resources.displayMetrics
+            text.maxWidth = minOf((dm.widthPixels * 0.78f).toInt(), (520 * dm.density).toInt())
             text.text = item.text
         }
     }
@@ -82,6 +84,8 @@ class ChatAdapter(
             onBubbleClick: (ChatMessage.SemmozhiText) -> Unit,
             onRetryClick: (String) -> Unit
         ) {
+            val dm = itemView.resources.displayMetrics
+            bubbleText.maxWidth = minOf((dm.widthPixels * 0.76f).toInt(), (520 * dm.density).toInt())
             val fullText = item.revealedText
             val primaryColor = ContextCompat.getColor(itemView.context, R.color.primary)
             val formatted = formatSemmozhiText(fullText, primaryColor)

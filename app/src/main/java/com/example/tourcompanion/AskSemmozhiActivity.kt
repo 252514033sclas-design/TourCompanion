@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.text.Editable
@@ -35,9 +36,16 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
@@ -46,16 +54,12 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var semmozhiAvatarView: SemmozhiAvatarView
     private lateinit var chatStatusText: TextView
     private lateinit var speakerToggleButton: ImageButton
-    private lateinit var langEnglishButton: TextView
-    private lateinit var langTamilButton: TextView
-    private lateinit var langHindiButton: TextView
 
     private lateinit var chatRecyclerView: RecyclerView
     private lateinit var chatAdapter: ChatAdapter
 
     private lateinit var starterChipsContainer: LinearLayout
     private lateinit var starterChipsScroll: View
-    private lateinit var langPillContainer: View
     private lateinit var questionInput: EditText
     private lateinit var voiceButton: MaterialButton
     private lateinit var askSemmozhiButton: MaterialButton
@@ -124,10 +128,16 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         setupInputBar()
         observeViewModel()
 
-        // Handle initial query passed from Home or other activities
-        val initialQuery = intent.getStringExtra("EXTRA_INITIAL_QUERY") ?: intent.getStringExtra("EXTRA_QUESTION")
-        if (!initialQuery.isNullOrBlank()) {
-            viewModel.handleInitialQuery(initialQuery, answerRepository)
+        // Handle saved exchange or initial query passed from Home or other activities
+        val savedQuery = intent.getStringExtra("EXTRA_SAVED_QUERY")
+        val savedAnswer = intent.getStringExtra("EXTRA_SAVED_ANSWER")
+        if (!savedQuery.isNullOrBlank() && !savedAnswer.isNullOrBlank()) {
+            viewModel.showSavedExchange(savedQuery, savedAnswer)
+        } else {
+            val initialQuery = intent.getStringExtra("EXTRA_INITIAL_QUERY") ?: intent.getStringExtra("EXTRA_QUESTION")
+            if (!initialQuery.isNullOrBlank()) {
+                viewModel.handleInitialQuery(initialQuery, answerRepository)
+            }
         }
     }
 
@@ -135,14 +145,10 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         semmozhiAvatarView = findViewById(R.id.semmozhiAvatarView)
         chatStatusText = findViewById(R.id.chatStatusText)
         speakerToggleButton = findViewById(R.id.speakerToggleButton)
-        langEnglishButton = findViewById(R.id.langEnglishButton)
-        langTamilButton = findViewById(R.id.langTamilButton)
-        langHindiButton = findViewById(R.id.langHindiButton)
 
         chatRecyclerView = findViewById(R.id.chatRecyclerView)
         starterChipsContainer = findViewById(R.id.starterChipsContainer)
         starterChipsScroll = findViewById(R.id.starterChipsScroll)
-        langPillContainer = findViewById(R.id.langPillContainer)
         questionInput = findViewById(R.id.questionInput)
         voiceButton = findViewById(R.id.voiceButton)
         askSemmozhiButton = findViewById(R.id.askSemmozhiButton)
@@ -151,28 +157,23 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun setupHeader() {
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
 
-        val chatHeader = findViewById<View>(R.id.chatHeader)
-        val basePadTop = chatHeader.paddingTop
-        ViewCompat.setOnApplyWindowInsetsListener(chatHeader) { v, insets ->
-            val statusBar = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
-            v.updatePadding(top = basePadTop + statusBar + (8 * v.resources.displayMetrics.density).toInt())
-
+        // Observe IME open/close without overriding EdgeToEdge's root/header inset listener
+        ViewCompat.setOnApplyWindowInsetsListener(chatRecyclerView) { _, insets ->
             val imeOpen = insets.isVisible(WindowInsetsCompat.Type.ime())
             if (imeOpen != isKeyboardOpen) {
                 isKeyboardOpen = imeOpen
-                langPillContainer.animate().cancel()
                 starterChipsScroll.animate().cancel()
                 if (imeOpen) {
-                    langPillContainer.visibility = View.GONE
                     starterChipsScroll.visibility = View.GONE
                     chatRecyclerView.post {
+                        chatRecyclerView.requestLayout()
                         if (chatAdapter.itemCount > 0) {
                             chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
                         }
                     }
                 } else {
-                    langPillContainer.visibility = View.VISIBLE
                     refreshChipsVisibility()
+                    chatRecyclerView.post { chatRecyclerView.requestLayout() }
                 }
             }
             insets
@@ -196,46 +197,12 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 nameSpeaker?.stop()
             }
         }
-
-        // Language Segmented Control
-        langEnglishButton.setOnClickListener { switchLanguage("en") }
-        langTamilButton.setOnClickListener { switchLanguage("ta") }
-        langHindiButton.setOnClickListener { switchLanguage("hi") }
     }
 
     private fun updateSpeakerIcon(enabled: Boolean) {
         speakerToggleButton.setImageResource(
             if (enabled) R.drawable.ic_volume_on else R.drawable.ic_volume_off
         )
-    }
-
-    private fun switchLanguage(lang: String) {
-        viewModel.setLanguage(lang)
-        updateLanguagePillUI(lang)
-        updateStarterChips(lang)
-        if (ttsReady && textToSpeech != null) {
-            val loc = when (lang) {
-                "ta" -> Locale("ta", "IN")
-                "hi" -> Locale("hi", "IN")
-                else -> Locale.ENGLISH
-            }
-            textToSpeech?.language = loc
-        }
-    }
-
-    private fun updateLanguagePillUI(lang: String) {
-        val activeBg = R.drawable.bg_segmented_thumb
-        val activeText = ContextCompat.getColor(this, R.color.primary)
-        val inactiveText = ContextCompat.getColor(this, R.color.white)
-
-        langEnglishButton.background = if (lang == "en") ContextCompat.getDrawable(this, activeBg) else null
-        langEnglishButton.setTextColor(if (lang == "en") activeText else inactiveText)
-
-        langTamilButton.background = if (lang == "ta") ContextCompat.getDrawable(this, activeBg) else null
-        langTamilButton.setTextColor(if (lang == "ta") activeText else inactiveText)
-
-        langHindiButton.background = if (lang == "hi") ContextCompat.getDrawable(this, activeBg) else null
-        langHindiButton.setTextColor(if (lang == "hi") activeText else inactiveText)
     }
 
     private fun updateStarterChips(lang: String) {
@@ -256,7 +223,7 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 "Is the tap water safe?",
                 "How do I get a taxi?",
                 "Nearest hospital",
-                "Phrases in Tamil"
+                "Bus to Marina Beach"
             )
         }
         renderWrappingChips(chips)
@@ -269,7 +236,13 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             return
         }
         val density = resources.displayMetrics.density
-        val maxRows = 2
+        val padH = (12 * density).toInt()
+        val padV = (4 * density).toInt()
+        val chipMarginEnd = (6 * density).toInt()
+        val containerWidth = starterChipsContainer.width
+            .takeIf { it > 0 }
+            ?: (resources.displayMetrics.widthPixels - (28 * density).toInt())
+        val availableWidth = containerWidth.coerceAtLeast((220 * density).toInt())
         var currentRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -278,24 +251,13 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             ).apply { bottomMargin = (4 * density).toInt() }
         }
         starterChipsContainer.addView(currentRow)
-        var rowCount = 1
-        var rowChars = 0
+        var currentRowWidth = 0
 
         chips.forEach { chipText ->
-            if (rowChars > 0 && rowChars + chipText.length > 34 && rowCount < maxRows) {
-                currentRow = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = (4 * density).toInt() }
-                }
-                starterChipsContainer.addView(currentRow)
-                rowCount++
-                rowChars = 0
-            }
             val button = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                 text = chipText
+                isSingleLine = true
+                maxLines = 1
                 setTextColor(ContextCompat.getColor(context, R.color.primary))
                 strokeColor = ContextCompat.getColorStateList(context, R.color.stroke)
                 strokeWidth = (1 * density).toInt()
@@ -303,7 +265,9 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 cornerRadius = (18 * density).toInt()
                 textSize = 12f
                 minHeight = (36 * density).toInt()
-                setPadding((10 * density).toInt(), (4 * density).toInt(), (10 * density).toInt(), (4 * density).toInt())
+                minWidth = 0
+                minimumWidth = 0
+                setPadding(padH, padV, padH, padV)
                 isAllCaps = false
                 setOnClickListener {
                     if (onChipTap != null) {
@@ -314,14 +278,26 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     }
                 }
             }
+            val estimatedChipWidth = (button.paint.measureText(chipText) + padH * 2 + chipMarginEnd + 12 * density).toInt()
+            if (currentRowWidth > 0 && currentRowWidth + estimatedChipWidth > availableWidth) {
+                currentRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = (4 * density).toInt() }
+                }
+                starterChipsContainer.addView(currentRow)
+                currentRowWidth = 0
+            }
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                setMargins(0, 0, (6 * density).toInt(), 0)
+                setMargins(0, 0, chipMarginEnd, 0)
             }
             currentRow.addView(button, lp)
-            rowChars += chipText.length + 4
+            currentRowWidth += estimatedChipWidth
         }
         refreshChipsVisibility()
     }
@@ -466,11 +442,43 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun saveRecentQuery(query: String) {
+    private fun saveRecentQuery(query: String, answer: String = "") {
         val prefs = getSharedPreferences("tour_prefs", MODE_PRIVATE)
         val existing = prefs.getString("tc_recent_queries", "")?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
         val updated = (listOf(query) + existing.filterNot { it.equals(query, ignoreCase = true) }).take(3)
-        prefs.edit().putString("tc_recent_queries", updated.joinToString("\n")).apply()
+        val editor = prefs.edit().putString("tc_recent_queries", updated.joinToString("\n"))
+
+        if (answer.isNotBlank()) {
+            val answersJson = runCatching {
+                JSONObject(prefs.getString("tc_recent_answers", "{}") ?: "{}")
+            }.getOrDefault(JSONObject())
+            answersJson.put(query, answer)
+            editor.putString("tc_recent_answers", answersJson.toString())
+        }
+        editor.apply()
+
+        val userId = Session.userId(this)
+        if (Session.isLoggedIn(this) && userId > 0L) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                runCatching {
+                    val client = OkHttpClient.Builder()
+                        .connectTimeout(5, TimeUnit.SECONDS)
+                        .readTimeout(5, TimeUnit.SECONDS)
+                        .build()
+                    val body = JSONObject()
+                        .put("user_id", userId)
+                        .put("question", query)
+                        .put("answer", answer)
+                        .toString()
+                        .toRequestBody("application/json; charset=utf-8".toMediaType())
+                    val req = Request.Builder()
+                        .url(AppConfig.RECENT_QUERIES_URL)
+                        .post(body)
+                        .build()
+                    client.newCall(req).execute().close()
+                }
+            }
+        }
     }
 
     private fun observeViewModel() {
@@ -495,6 +503,12 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                             }
                             val pendingDest = viewModel.pendingOriginDestination.value
                             val lastReply = list.lastOrNull { it is ChatMessage.SemmozhiText } as? ChatMessage.SemmozhiText
+                            if (lastReply != null && !lastReply.isRevealing && lastReply.id != "welcome" && lastReply.text.isNotBlank()) {
+                                val lastUser = list.lastOrNull { it is ChatMessage.UserText } as? ChatMessage.UserText
+                                if (lastUser != null && lastUser.text.isNotBlank()) {
+                                    saveRecentQuery(lastUser.text, lastReply.text)
+                                }
+                            }
                             if (!pendingDest.isNullOrBlank()) {
                                 showOriginHubChipsForDestination(pendingDest)
                             } else if (lastReply != null && !lastReply.isRevealing) {
@@ -522,7 +536,6 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
                 launch {
                     viewModel.language.collectLatest { lang ->
-                        updateLanguagePillUI(lang)
                         updateStarterChips(lang)
                     }
                 }
@@ -623,6 +636,12 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             )
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
             putExtra(RecognizerIntent.EXTRA_PROMPT, getString(R.string.voice_prompt))
+        }
+
+        if (!SpeechRecognizer.isRecognitionAvailable(this) && intent.resolveActivity(packageManager) == null) {
+            viewModel.setUiState(ChatViewModel.UiState.IDLE)
+            Toast.makeText(this, R.string.voice_unavailable, Toast.LENGTH_LONG).show()
+            return
         }
 
         try {

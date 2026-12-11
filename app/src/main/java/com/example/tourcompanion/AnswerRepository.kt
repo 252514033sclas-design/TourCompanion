@@ -184,6 +184,32 @@ class AnswerRepository(
             }
         }
 
+        // 1e. DELAYED / MISSED BUS ALTERNATIVE ROUTE
+        val isBusDelayed = Regex(
+            "\\b(?:not\\s+cam[e]|didn'?t\\s+come|not\\s+coming|no\\s+bus|waited\\s+\\d+|missed\\s+(?:the\\s+)?bus|what\\s+(?:can|should)\\s+i\\s+do|alternative)\\b",
+            RegexOption.IGNORE_CASE
+        ).containsMatchIn(lowerQ)
+        if (isBusDelayed && (routeCtx != null || beforeMemory != null || lowerQ.contains("saveetha") || lowerQ.contains("poonamalle"))) {
+            val targetDest: String? = routeCtx?.destination ?: resolvedDest?.canonicalName
+            val header = "If your bus hasn't arrived after waiting, you can board any frequent bus crossing your stop or a white auto (share-auto) to Poonamallee Bus Stand (POONAMALLEE BUS STAND METRO), where both frequent MTC buses and the CMRL Yellow Line Metro operate."
+            if (!targetDest.isNullOrBlank()) {
+                val altIntent = TransportIntent(
+                    subIntent = TransportSubIntent.TRANSPORT_ROUTE_SEARCH,
+                    origin = "POONAMALLEE BUS STAND METRO",
+                    destination = targetDest,
+                    mode = "metro"
+                )
+                val altAns = local.processTransportQuery(altIntent, transport, userLat, userLon)
+                if (altAns.isNotBlank() && !altAns.contains("couldn't find", ignoreCase = true)) {
+                    return Answer("$header\n\nFastest Metro alternative to $targetDest:\n$altAns", Source.TRANSPORT)
+                }
+            }
+            return Answer(
+                "$header\n\nFrom POONAMALLEE BUS STAND METRO, you can take the CMRL Yellow Line to Vadapalani and transfer to the Green Line for CMBT, Thirumangalam (VR Chennai), Ashok Nagar, or Central.",
+                Source.TRANSPORT
+            )
+        }
+
         // 2. TRANSPORT INTENTS (Deterministic transit GTFS / dynamic MTC scheduled timing)
         if (classification.intent == TravelIntent.TRANSPORT_NEARBY ||
             classification.intent == TravelIntent.TRANSPORT_ROUTE_SEARCH ||
@@ -206,7 +232,7 @@ class AnswerRepository(
                 if (lat == null || lon == null || !AppLocationManager.isValidCoordinate(lat, lon)) {
                     val cleanDest = NameFormatter.clean(transportIntent.destination)
                     return Answer(
-                        text = "Where are you starting from? Pick a hub below or use your GPS location to get to $cleanDest.",
+                        text = "Tell me your starting location (origin) or turn on GPS to get routes to $cleanDest. You can also pick a hub below.",
                         source = Source.TRANSPORT,
                         pendingDestination = cleanDest,
                         needsOriginPrompt = true

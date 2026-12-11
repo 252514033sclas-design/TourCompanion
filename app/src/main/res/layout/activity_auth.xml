@@ -5,6 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg"
+    android:clipToPadding="false"
     android:fillViewport="true"
     android:scrollbars="none">
 
@@ -21,17 +22,17 @@
             android:gravity="center_horizontal"
             android:orientation="vertical"
             android:paddingStart="20dp"
-            android:paddingTop="24dp"
+            android:paddingTop="@dimen/header_pad_top"
             android:paddingEnd="20dp"
-            android:paddingBottom="52dp">
+            android:paddingBottom="44dp">
 
         <FrameLayout
-            android:layout_width="150dp"
-            android:layout_height="150dp">
+            android:layout_width="@dimen/header_avatar_frame_size"
+            android:layout_height="@dimen/header_avatar_frame_size">
 
             <View
-                android:layout_width="142dp"
-                android:layout_height="142dp"
+                android:layout_width="@dimen/header_avatar_bg_size"
+                android:layout_height="@dimen/header_avatar_bg_size"
                 android:layout_gravity="center"
                 android:background="@drawable/bg_circle_soft" />
 

@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -17,6 +18,7 @@ import kotlin.math.max
  * pushes content back out of the way:
  *   - views tagged "header" get extra top padding, so their gradient flows behind the status bar
  *   - views tagged "bottom" (or the root, if there are none) get extra bottom padding for the gesture bar
+ *   - horizontal system bar / display cutout insets are applied so landscape notches and side nav bars never clip content
  *   - the on-screen keyboard also lifts the bottom of the screen
  */
 object EdgeToEdge {
@@ -27,6 +29,20 @@ object EdgeToEdge {
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val lp = window.attributes
+            lp.layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+            window.attributes = lp
+        }
+
         val content = activity.findViewById<ViewGroup>(android.R.id.content)
         val root = content.getChildAt(0) ?: return
 
@@ -36,23 +52,34 @@ object EdgeToEdge {
 
         val headers = ArrayList<View>()
         val bottoms = ArrayList<View>()
+        val bottomFixed = ArrayList<View>()
         collect(root, headers, "header")
         collect(root, bottoms, "bottom")
+        collect(root, bottomFixed, "bottom_fixed")
 
-        val headerBase = headers.map { it.paddingTop }
+        val headerBaseTop = headers.map { it.paddingTop }
         val bottomBase = bottoms.map { it.paddingBottom }
-        val rootBase = root.paddingBottom
+        val bottomFixedBase = bottomFixed.map { it.paddingBottom }
+        val rootBaseTop = root.paddingTop
+        val rootBaseLeft = root.paddingLeft
+        val rootBaseRight = root.paddingRight
+        val rootBaseBottom = root.paddingBottom
 
         // Pre-apply system insets synchronously before first frame draw to eliminate vertical jump
         val initialBarsTop = computeInitialTopInset(activity, root)
         val initialBarsBottom = computeInitialBottomInset(activity, root)
 
         if (initialBarsTop > 0) {
-            headers.forEachIndexed { i, view -> view.updatePadding(top = headerBase[i] + initialBarsTop) }
+            if (headers.isEmpty()) {
+                root.updatePadding(top = rootBaseTop + initialBarsTop)
+            } else {
+                headers.forEachIndexed { i, view -> view.updatePadding(top = headerBaseTop[i] + initialBarsTop) }
+            }
         }
         if (initialBarsBottom > 0) {
-            if (bottoms.isEmpty()) {
-                root.updatePadding(bottom = rootBase + initialBarsBottom)
+            bottomFixed.forEachIndexed { i, view -> view.updatePadding(bottom = bottomFixedBase[i] + initialBarsBottom) }
+            if (bottoms.isEmpty() && bottomFixed.isEmpty()) {
+                root.updatePadding(bottom = rootBaseBottom + initialBarsBottom)
             } else {
                 bottoms.forEachIndexed { i, view -> view.updatePadding(bottom = bottomBase[i] + initialBarsBottom) }
             }
@@ -65,10 +92,22 @@ object EdgeToEdge {
             val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
             val bottomInset = max(bars.bottom, keyboard.bottom)
 
-            headers.forEachIndexed { i, view -> view.updatePadding(top = headerBase[i] + bars.top) }
+            if (headers.isEmpty()) {
+                root.updatePadding(top = rootBaseTop + bars.top)
+            } else {
+                headers.forEachIndexed { i, view -> view.updatePadding(top = headerBaseTop[i] + bars.top) }
+            }
 
-            if (bottoms.isEmpty()) {
-                root.updatePadding(bottom = rootBase + bottomInset)
+            // Keep all content safe from landscape cutouts and side navigation bars
+            root.updatePadding(
+                left = rootBaseLeft + bars.left,
+                right = rootBaseRight + bars.right
+            )
+
+            bottomFixed.forEachIndexed { i, view -> view.updatePadding(bottom = bottomFixedBase[i] + bars.bottom) }
+
+            if (bottoms.isEmpty() && bottomFixed.isEmpty()) {
+                root.updatePadding(bottom = rootBaseBottom + bottomInset)
             } else {
                 bottoms.forEachIndexed { i, view -> view.updatePadding(bottom = bottomBase[i] + bottomInset) }
             }

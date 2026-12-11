@@ -72,6 +72,20 @@ class ChatViewModel : ViewModel() {
         sendQuery(query, answerRepository)
     }
 
+    fun showSavedExchange(question: String, answer: String) {
+        if (initialQueryHandled || question.isBlank() || answer.isBlank()) return
+        initialQueryHandled = true
+        val userMsg = ChatMessage.UserText(UUID.randomUUID().toString(), question)
+        val semmozhiMsg = ChatMessage.SemmozhiText(
+            id = UUID.randomUUID().toString(),
+            text = answer,
+            revealedText = answer,
+            isRevealing = false
+        )
+        _messages.value = listOf(userMsg, semmozhiMsg)
+        _uiState.value = UiState.IDLE
+    }
+
     fun sendQuery(query: String, answerRepository: AnswerRepository, originHint: String? = null) {
         val userMsgId = UUID.randomUUID().toString()
         val userMsg = ChatMessage.UserText(userMsgId, query)

@@ -25,24 +25,25 @@
                 android:orientation="vertical"
                 android:paddingBottom="88dp">
 
-                <!-- Header ~240dp high with diagonal gradient & Semmozhi Character -->
+                <!-- Header with diagonal gradient & Semmozhi Character -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:minHeight="240dp"
+                    android:minHeight="@dimen/home_hero_min_height"
                     android:tag="header"
                     android:background="@drawable/bg_hero"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:paddingStart="22dp"
-                    android:paddingTop="28dp"
-                    android:paddingEnd="16dp"
-                    android:paddingBottom="28dp">
+                    android:paddingStart="20dp"
+                    android:paddingTop="@dimen/header_pad_top"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="@dimen/header_pad_bottom">
 
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:paddingEnd="8dp"
                         android:orientation="vertical">
 
                         <TextView
@@ -54,14 +55,17 @@
                             android:fontFamily="sans-serif-medium" />
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
+                            android:autoSizeMaxTextSize="36sp"
+                            android:autoSizeMinTextSize="20sp"
+                            android:autoSizeTextType="uniform"
                             android:fontFamily="sans-serif-black"
+                            android:maxLines="1"
                             android:text="@string/home_hero_title"
                             android:textColor="@color/white"
-                            android:textSize="32sp"
-                            android:lineSpacingExtra="2dp" />
+                            android:textSize="@dimen/home_hero_title_size" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -73,25 +77,25 @@
                             android:textSize="13sp" />
                     </LinearLayout>
 
-                    <!-- Semmozhi Avatar Container (~146dp) -->
+                    <!-- Semmozhi Avatar Container -->
                     <FrameLayout
                         android:id="@+id/semmozhiHeaderFrame"
-                        android:layout_width="146dp"
-                        android:layout_height="146dp"
+                        android:layout_width="@dimen/home_avatar_frame_size"
+                        android:layout_height="@dimen/home_avatar_frame_size"
                         android:clickable="true"
                         android:focusable="true"
                         android:foreground="?attr/selectableItemBackgroundBorderless">
 
                         <View
-                            android:layout_width="140dp"
-                            android:layout_height="140dp"
+                            android:layout_width="@dimen/home_avatar_size"
+                            android:layout_height="@dimen/home_avatar_size"
                             android:layout_gravity="center"
                             android:background="@drawable/bg_circle_soft" />
 
                         <com.example.tourcompanion.SaathiView
                             android:id="@+id/saathiView"
-                            android:layout_width="140dp"
-                            android:layout_height="140dp"
+                            android:layout_width="@dimen/home_avatar_size"
+                            android:layout_height="@dimen/home_avatar_size"
                             android:layout_gravity="center" />
 
                         <!-- Online Indicator Dot -->
@@ -105,6 +109,80 @@
                     </FrameLayout>
 
                 </LinearLayout>
+
+                <!-- IMD Live Weather Card -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardHomeWeather"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginEnd="16dp"
+                    app:cardBackgroundColor="@color/surface"
+                    app:cardCornerRadius="20dp"
+                    app:cardElevation="2dp"
+                    app:strokeColor="#D5EBE8"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="Chennai Live Weather"
+                                android:textColor="@color/text_primary"
+                                android:textSize="15sp" />
+
+                            <TextView
+                                android:id="@+id/tvHomeWeatherTemp"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-black"
+                                android:text="--°C"
+                                android:textColor="@color/primary"
+                                android:textSize="18sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvHomeWeatherBody"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="Loading IMD Chennai weather..."
+                            android:textColor="@color/text_secondary"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/tvHomeWeatherPacking"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:textColor="@color/primary"
+                            android:textSize="12sp"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/tvHomeWeatherFooter"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Updated -- - Source: IMD Chennai"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
                 <!-- Quick Access Section -->
                 <TextView
@@ -150,63 +228,27 @@
                             android:paddingBottom="12dp">
 
                             <TextView
-                                android:layout_width="56dp"
-                                android:layout_height="56dp"
+                                android:layout_width="@dimen/quick_icon_size"
+                                android:layout_height="@dimen/quick_icon_size"
                                 android:background="@drawable/bg_icon_circle"
                                 android:backgroundTint="#260D9488"
                                 android:gravity="center"
                                 android:text="🧭"
-                                android:textSize="24sp" />
+                                android:textSize="22sp" />
 
                             <TextView
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="8dp"
+                                android:autoSizeMaxTextSize="12sp"
+                                android:autoSizeMinTextSize="9sp"
+                                android:autoSizeTextType="uniform"
                                 android:fontFamily="sans-serif-medium"
-                                android:text="@string/quick_tips"
-                                android:textColor="@color/text_primary"
-                                android:textSize="12sp" />
-                        </LinearLayout>
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/quickPhrases"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="4dp"
-                        android:layout_marginEnd="4dp"
-                        android:layout_weight="1"
-                        android:clickable="true"
-                        android:focusable="true"
-                        app:cardBackgroundColor="@color/surface"
-                        app:cardCornerRadius="20dp"
-                        app:cardElevation="2dp"
-                        app:rippleColor="@color/primary_tint"
-                        app:strokeWidth="0dp">
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:gravity="center_horizontal"
-                            android:orientation="vertical"
-                            android:paddingTop="14dp"
-                            android:paddingBottom="12dp">
-
-                            <TextView
-                                android:layout_width="56dp"
-                                android:layout_height="56dp"
-                                android:background="@drawable/bg_icon_circle"
-                                android:backgroundTint="#267C3AED"
                                 android:gravity="center"
-                                android:text="🗣️"
-                                android:textSize="24sp" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:fontFamily="sans-serif-medium"
-                                android:text="@string/quick_phrases"
+                                android:maxLines="1"
+                                android:paddingStart="4dp"
+                                android:paddingEnd="4dp"
+                                android:text="@string/quick_tips"
                                 android:textColor="@color/text_primary"
                                 android:textSize="12sp" />
                         </LinearLayout>
@@ -236,19 +278,26 @@
                             android:paddingBottom="12dp">
 
                             <TextView
-                                android:layout_width="56dp"
-                                android:layout_height="56dp"
+                                android:layout_width="@dimen/quick_icon_size"
+                                android:layout_height="@dimen/quick_icon_size"
                                 android:background="@drawable/bg_icon_circle"
                                 android:backgroundTint="#26D97706"
                                 android:gravity="center"
                                 android:text="🎒"
-                                android:textSize="24sp" />
+                                android:textSize="22sp" />
 
                             <TextView
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="8dp"
+                                android:autoSizeMaxTextSize="12sp"
+                                android:autoSizeMinTextSize="9sp"
+                                android:autoSizeTextType="uniform"
                                 android:fontFamily="sans-serif-medium"
+                                android:gravity="center"
+                                android:maxLines="1"
+                                android:paddingStart="4dp"
+                                android:paddingEnd="4dp"
                                 android:text="@string/quick_packing"
                                 android:textColor="@color/text_primary"
                                 android:textSize="12sp" />
@@ -279,19 +328,26 @@
                             android:paddingBottom="12dp">
 
                             <TextView
-                                android:layout_width="56dp"
-                                android:layout_height="56dp"
+                                android:layout_width="@dimen/quick_icon_size"
+                                android:layout_height="@dimen/quick_icon_size"
                                 android:background="@drawable/bg_icon_circle"
                                 android:backgroundTint="#26DB2777"
                                 android:gravity="center"
                                 android:text="☎️"
-                                android:textSize="24sp" />
+                                android:textSize="22sp" />
 
                             <TextView
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="8dp"
+                                android:autoSizeMaxTextSize="12sp"
+                                android:autoSizeMinTextSize="9sp"
+                                android:autoSizeTextType="uniform"
                                 android:fontFamily="sans-serif-medium"
+                                android:gravity="center"
+                                android:maxLines="1"
+                                android:paddingStart="4dp"
+                                android:paddingEnd="4dp"
                                 android:text="@string/quick_helplines"
                                 android:textColor="@color/text_primary"
                                 android:textSize="12sp" />
@@ -594,6 +650,53 @@
                         android:textSize="15sp" />
                 </LinearLayout>
 
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardSafetyWeatherWarnings"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginEnd="16dp"
+                    app:cardBackgroundColor="@color/surface"
+                    app:cardCornerRadius="20dp"
+                    app:cardElevation="2dp"
+                    app:strokeColor="#FDE68A"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="Chennai District Weather Warnings"
+                            android:textColor="@color/text_primary"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:id="@+id/tvSafetyWarningsBody"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="Loading IMD district warnings..."
+                            android:textColor="@color/text_secondary"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/tvSafetyWarningsFooter"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Updated -- - Source: IMD Chennai"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
                 <LinearLayout
                     android:id="@+id/safetyContainer"
                     android:layout_width="match_parent"
@@ -675,7 +778,7 @@
     <!-- Bottom Navigation Bar -->
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottomNav"
-        android:tag="bottom"
+        android:tag="bottom_fixed"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_alignParentBottom="true"

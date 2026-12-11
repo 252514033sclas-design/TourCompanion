@@ -51,6 +51,7 @@
                     android:paddingEnd="16dp"
                     android:paddingBottom="12dp"
                     android:textColor="#0F172A"
+                    android:textIsSelectable="true"
                     android:textSize="15sp" />
 
                 <com.google.android.material.button.MaterialButton

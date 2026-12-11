@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compact phones (< 360dp width) -->
+    <dimen name="home_hero_min_height">196dp</dimen>
+    <dimen name="home_avatar_frame_size">112dp</dimen>
+    <dimen name="home_avatar_size">106dp</dimen>
+    <dimen name="home_hero_title_size">26sp</dimen>
+    <dimen name="quick_icon_size">46dp</dimen>
+
+    <dimen name="header_avatar_frame_size">104dp</dimen>
+    <dimen name="header_avatar_bg_size">96dp</dimen>
+    <dimen name="header_avatar_sm_frame_size">96dp</dimen>
+    <dimen name="header_avatar_sm_bg_size">88dp</dimen>
+    <dimen name="header_emoji_size">68dp</dimen>
+    <dimen name="header_emoji_text_size">30sp</dimen>
+    <dimen name="header_pad_top">14dp</dimen>
+    <dimen name="header_pad_bottom">18dp</dimen>
+    <dimen name="header_title_size">22sp</dimen>
+
+    <dimen name="screen_pad_h">14dp</dimen>
+    <dimen name="dest_thumb_size">64dp</dimen>
+    <dimen name="scene3d_height">210dp</dimen>
+</resources>

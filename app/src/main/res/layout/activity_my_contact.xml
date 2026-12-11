@@ -15,17 +15,17 @@
         android:gravity="center_horizontal"
         android:orientation="vertical"
         android:paddingStart="20dp"
-        android:paddingTop="18dp"
+        android:paddingTop="@dimen/header_pad_top"
         android:paddingEnd="20dp"
-        android:paddingBottom="26dp">
+        android:paddingBottom="@dimen/header_pad_bottom">
 
         <TextView
-            android:layout_width="84dp"
-            android:layout_height="84dp"
+            android:layout_width="@dimen/header_emoji_size"
+            android:layout_height="@dimen/header_emoji_size"
             android:background="@drawable/bg_circle_soft"
             android:gravity="center"
             android:text="👤"
-            android:textSize="37sp" />
+            android:textSize="@dimen/header_emoji_text_size" />
 
         <TextView
             

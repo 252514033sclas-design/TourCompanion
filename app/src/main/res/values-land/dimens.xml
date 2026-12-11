@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Landscape orientation: compact headers so scrollable content has plenty of room -->
+    <dimen name="home_hero_min_height">148dp</dimen>
+    <dimen name="home_avatar_frame_size">104dp</dimen>
+    <dimen name="home_avatar_size">98dp</dimen>
+    <dimen name="home_hero_title_size">26sp</dimen>
+    <dimen name="quick_icon_size">48dp</dimen>
+
+    <dimen name="header_avatar_frame_size">72dp</dimen>
+    <dimen name="header_avatar_bg_size">66dp</dimen>
+    <dimen name="header_avatar_sm_frame_size">64dp</dimen>
+    <dimen name="header_avatar_sm_bg_size">58dp</dimen>
+    <dimen name="header_emoji_size">52dp</dimen>
+    <dimen name="header_emoji_text_size">24sp</dimen>
+    <dimen name="header_pad_top">8dp</dimen>
+    <dimen name="header_pad_bottom">10dp</dimen>
+    <dimen name="header_title_size">20sp</dimen>
+
+    <dimen name="scene3d_height">180dp</dimen>
+</resources>

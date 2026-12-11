@@ -24,4 +24,9 @@ object AppConfig {
      * Endpoint for GPS distance calculation to a specific destination.
      */
     const val DESTINATIONS_DISTANCE_URL = "${BASE_URL}destinations-distance.php"
+
+    /**
+     * Endpoint for syncing per-account recently asked queries across Android and Web.
+     */
+    const val RECENT_QUERIES_URL = "${BASE_URL}recent-queries.php"
 }
