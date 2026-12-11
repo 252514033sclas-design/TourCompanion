@@ -186,7 +186,7 @@ class AnswerRepository(
 
         // 1e. DELAYED / MISSED BUS ALTERNATIVE ROUTE
         val isBusDelayed = Regex(
-            "\\b(?:not\\s+cam[e]|didn'?t\\s+come|not\\s+coming|no\\s+bus|waited\\s+\\d+|missed\\s+(?:the\\s+)?bus|what\\s+(?:can|should)\\s+i\\s+do|alternative)\\b",
+            "\\b(?:(?:bus|it)\\s+(?:has\\s+)?not\\s+cam[e]|didn'?t\\s+come|not\\s+coming|no\\s+bus|waited\\s+\\d+|missed\\s+(?:the\\s+)?bus)\\b",
             RegexOption.IGNORE_CASE
         ).containsMatchIn(lowerQ)
         if (isBusDelayed && (routeCtx != null || beforeMemory != null || lowerQ.contains("saveetha") || lowerQ.contains("poonamalle"))) {

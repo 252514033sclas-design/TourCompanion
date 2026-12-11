@@ -127,8 +127,8 @@ class QueryProcessor(context: Context) {
         val result = ArrayList<TravelTip>()
 
         try {
-            helper.readableDatabase
-                .rawQuery("SELECT topic, keywords, answer FROM travel_tips ORDER BY id", null)
+            val db = helper.readableDatabase ?: return result
+            db.rawQuery("SELECT topic, keywords, answer FROM travel_tips ORDER BY id", null)
                 .use { cursor ->
                     while (cursor.moveToNext()) {
                         result += TravelTip(

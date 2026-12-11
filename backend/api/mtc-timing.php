@@ -1,31 +1,6 @@
 <?php
 declare(strict_types=1);
 
-header('Content-Type: application/json; charset=utf-8');
-
-if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
-    http_response_code(405);
-    echo json_encode([
-        "status" => "error",
-        "message" => "Only GET requests are allowed"
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
-$route = isset($_GET['route']) ? trim((string)$_GET['route']) : '';
-$from = isset($_GET['from']) ? trim((string)$_GET['from']) : '';
-$to = isset($_GET['to']) ? trim((string)$_GET['to']) : '';
-
-if ($route === '') {
-    http_response_code(400);
-    echo json_encode([
-        "status" => "error",
-        "message" => "Parameter 'route' is required"
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
-// Perform strict-TLS cURL request to MTC endpoints using session cookie & project MTC CA bundle
 function mtcHttpGet(string $url, string $cookieFile, bool $isAjax = false): string {
     $ch = curl_init($url);
     $caBundle = __DIR__ . '/../certs/mtcbus-ca-bundle.pem';
@@ -93,7 +68,6 @@ function parseMtcOptions(string $html): array {
 
 function parseMtcTimings(string $html): array {
     $times = [];
-    // Extract times before caret delimiter
     $content = explode('^', $html)[0] ?? $html;
     if (preg_match_all('/\b([01]?[0-9]|2[0-3]):([0-5][0-9])\b/', $content, $m)) {
         foreach ($m[0] as $t) {
@@ -114,149 +88,154 @@ function formatOriginDisplay(string $raw): string {
     return implode(' ', $formatted);
 }
 
-$cacheDir = __DIR__ . '/../scrapers/snapshots';
-$cacheFile = $cacheDir . '/mtc_timing_' . md5(strtolower($route . '|' . $from . '|' . $to)) . '.json';
-$cookieFile = tempnam(sys_get_temp_dir(), 'mtc_api_cookie_');
+function get_mtc_timing_payload(string $route, string $from = '', string $to = ''): array {
+    $route = strtoupper(trim($route));
+    $from = trim($from);
+    $to = trim($to);
+    $cacheDir = __DIR__ . '/../scrapers/snapshots';
+    $cacheFile = $cacheDir . '/mtc_timing_' . md5(strtolower($route . '|' . $from . '|' . $to)) . '.json';
+    $cookieFile = tempnam(sys_get_temp_dir(), 'mtc_api_cookie_');
 
-try {
-    $csrfToken = fetchMtcSessionCsrf($cookieFile);
+    try {
+        $csrfToken = fetchMtcSessionCsrf($cookieFile);
 
-    // 1. Get Origins from MTC
-    $originHtml = fetchMtcEndpoint('getoriginbyroute', [
-        'csrf_test_name' => $csrfToken,
-        'selroute' => $route,
-        'selfrom' => '',
-        'selto' => ''
-    ], $cookieFile);
-    $origins = parseMtcOptions($originHtml);
-    if (empty($origins)) {
-        echo json_encode([
-            "status" => "error",
-            "message" => "No origins found for route $route"
-        ], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
+        $originHtml = fetchMtcEndpoint('getoriginbyroute', [
+            'csrf_test_name' => $csrfToken,
+            'selroute' => $route,
+            'selfrom' => '',
+            'selto' => ''
+        ], $cookieFile);
+        $origins = parseMtcOptions($originHtml);
+        if (empty($origins)) {
+            @unlink($cookieFile);
+            return ['http_code' => 200, 'status' => 'error', 'message' => "No origins found for route {$route}"];
+        }
 
-    $selectedOrigin = '';
-    if ($from === '') {
-        if (count($origins) === 1) {
-            $selectedOrigin = $origins[0];
+        $selectedOrigin = '';
+        if ($from === '') {
+            if (count($origins) === 1) {
+                $selectedOrigin = $origins[0];
+            } else {
+                @unlink($cookieFile);
+                $examples = array_slice($origins, 0, 2);
+                $formattedExamples = array_map('formatOriginDisplay', $examples);
+                $exampleStr = implode(' or ', $formattedExamples);
+                return [
+                    'http_code' => 200,
+                    'status' => 'multiple_origins',
+                    'route' => $route,
+                    'origins' => $origins,
+                    'message' => "Route {$route} has multiple starting points. Please specify a starting point, such as {$exampleStr}.",
+                    'cached_at' => date('Y-m-d H:i:s'),
+                    'source' => 'official_mtc_scheduled',
+                ];
+            }
         } else {
-            // Multiple origins: never auto-select the first one
-            $examples = array_slice($origins, 0, 2);
-            $formattedExamples = array_map('formatOriginDisplay', $examples);
-            $exampleStr = implode(' or ', $formattedExamples);
-            echo json_encode([
-                "status" => "multiple_origins",
-                "route" => $route,
-                "origins" => $origins,
-                "message" => "Route $route has multiple starting points. Please tell me your starting point, such as $exampleStr."
-            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            exit;
-        }
-    } else {
-        foreach ($origins as $orig) {
-            if (stripos($orig, $from) !== false || stripos($from, $orig) !== false) {
-                $selectedOrigin = $orig;
-                break;
+            foreach ($origins as $orig) {
+                if (stripos($orig, $from) !== false || stripos($from, $orig) !== false) {
+                    $selectedOrigin = $orig;
+                    break;
+                }
+            }
+            if ($selectedOrigin === '') {
+                @unlink($cookieFile);
+                return ['http_code' => 200, 'status' => 'error', 'message' => "No matching starting point '{$from}' found for route {$route}"];
             }
         }
-        if ($selectedOrigin === '') {
-            echo json_encode([
-                "status" => "error",
-                "message" => "No matching starting point '$from' found for route $route"
-            ], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-    }
 
-    // 2. Get Destinations for route and selected origin
-    $destHtml = fetchMtcEndpoint('getdestinationrouteorigin', [
-        'csrf_test_name' => $csrfToken,
-        'selroute' => $route,
-        'selfrom' => $selectedOrigin,
-        'selto' => ''
-    ], $cookieFile);
-    $destinations = parseMtcOptions($destHtml);
-    if (empty($destinations)) {
-        echo json_encode([
-            "status" => "error",
-            "message" => "No destinations found for route $route from $selectedOrigin"
-        ], JSON_UNESCAPED_UNICODE);
+        $destHtml = fetchMtcEndpoint('getdestinationrouteorigin', [
+            'csrf_test_name' => $csrfToken,
+            'selroute' => $route,
+            'selfrom' => $selectedOrigin,
+            'selto' => ''
+        ], $cookieFile);
+        $destinations = parseMtcOptions($destHtml);
+        if (empty($destinations)) {
+            @unlink($cookieFile);
+            return ['http_code' => 200, 'status' => 'error', 'message' => "No destinations found for route {$route} from {$selectedOrigin}"];
+        }
+
+        $selectedDest = '';
+        if ($to === '') {
+            $selectedDest = $destinations[0];
+        } else {
+            foreach ($destinations as $dest) {
+                if (stripos($dest, $to) !== false || stripos($to, $dest) !== false) {
+                    $selectedDest = $dest;
+                    break;
+                }
+            }
+            if ($selectedDest === '') {
+                @unlink($cookieFile);
+                return ['http_code' => 200, 'status' => 'error', 'message' => "No matching destination '{$to}' found for route {$route} from {$selectedOrigin}"];
+            }
+        }
+
+        $timingHtml = fetchMtcEndpoint('ajaxbustimingsearch', [
+            'csrf_test_name' => $csrfToken,
+            'selroute' => $route,
+            'selfrom' => $selectedOrigin,
+            'selto' => $selectedDest
+        ], $cookieFile);
+        @unlink($cookieFile);
+
+        $timings = parseMtcTimings($timingHtml);
+        if (empty($timings)) {
+            return ['http_code' => 200, 'status' => 'error', 'message' => "No scheduled departure times found for route {$route} from {$selectedOrigin} to {$selectedDest}"];
+        }
+
+        $payload = [
+            'http_code' => 200,
+            'status' => 'success',
+            'route' => $route,
+            'origin' => $selectedOrigin,
+            'destination' => $selectedDest,
+            'timings' => $timings,
+            'cached_at' => date('Y-m-d H:i:s'),
+            'source' => 'official_mtc_scheduled',
+        ];
+        if (is_dir($cacheDir) || @mkdir($cacheDir, 0775, true)) {
+            @file_put_contents($cacheFile, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        }
+        return $payload;
+    } catch (Throwable $e) {
+        @unlink($cookieFile);
+        if (is_file($cacheFile)) {
+            $rawCache = file_get_contents($cacheFile);
+            $decoded = is_string($rawCache) ? json_decode($rawCache, true) : null;
+            if (is_array($decoded) && !empty($decoded['timings'])) {
+                $decoded['http_code'] = 200;
+                $decoded['stale_fallback'] = true;
+                $decoded['upstream_error'] = $e->getMessage();
+                return $decoded;
+            }
+        }
+        return ['http_code' => 503, 'status' => 'error', 'message' => 'MTC live timing service is currently unreachable.'];
+    }
+}
+
+if (realpath(__FILE__) === realpath($_SERVER['SCRIPT_FILENAME'] ?? '')) {
+    header('Content-Type: application/json; charset=utf-8');
+
+    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        http_response_code(405);
+        echo json_encode(['status' => 'error', 'message' => 'Only GET requests are allowed'], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
-    $selectedDest = '';
-    if ($to === '') {
-        $selectedDest = $destinations[0];
-    } else {
-        foreach ($destinations as $dest) {
-            if (stripos($dest, $to) !== false || stripos($to, $dest) !== false) {
-                $selectedDest = $dest;
-                break;
-            }
-        }
-        if ($selectedDest === '') {
-            echo json_encode([
-                "status" => "error",
-                "message" => "No matching destination '$to' found for route $route from $selectedOrigin"
-            ], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-    }
+    $route = isset($_GET['route']) ? trim((string)$_GET['route']) : '';
+    $from = isset($_GET['from']) ? trim((string)$_GET['from']) : '';
+    $to = isset($_GET['to']) ? trim((string)$_GET['to']) : '';
 
-    // 3. Get Timings
-    $timingHtml = fetchMtcEndpoint('ajaxbustimingsearch', [
-        'csrf_test_name' => $csrfToken,
-        'selroute' => $route,
-        'selfrom' => $selectedOrigin,
-        'selto' => $selectedDest
-    ], $cookieFile);
-
-    @unlink($cookieFile);
-    $timings = parseMtcTimings($timingHtml);
-
-    if (empty($timings)) {
-        echo json_encode([
-            "status" => "error",
-            "message" => "No scheduled departure times found for route $route from $selectedOrigin to $selectedDest"
-        ], JSON_UNESCAPED_UNICODE);
+    if ($route === '') {
+        http_response_code(400);
+        echo json_encode(['status' => 'error', 'message' => "Parameter 'route' is required"], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
-    $payload = [
-        "status" => "success",
-        "route" => $route,
-        "origin" => $selectedOrigin,
-        "destination" => $selectedDest,
-        "timings" => $timings,
-        "cached_at" => date('Y-m-d H:i:s'),
-        "source" => "official_mtc_scheduled"
-    ];
-    if (is_dir($cacheDir) || @mkdir($cacheDir, 0775, true)) {
-        @file_put_contents($cacheFile, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-    }
-    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-
-} catch (Throwable $e) {
-    @unlink($cookieFile);
-    $cached = null;
-    if (is_file($cacheFile)) {
-        $rawCache = file_get_contents($cacheFile);
-        $decoded = is_string($rawCache) ? json_decode($rawCache, true) : null;
-        if (is_array($decoded) && !empty($decoded['timings'])) {
-            $cached = $decoded;
-        }
-    }
-    if ($cached !== null) {
-        $cached['stale_fallback'] = true;
-        $cached['upstream_error'] = $e->getMessage();
-        echo json_encode($cached, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    } else {
-        http_response_code(503);
-        echo json_encode([
-            "status" => "error",
-            "message" => "MTC live timing service is currently unreachable: " . $e->getMessage()
-        ], JSON_UNESCAPED_UNICODE);
-    }
+    $res = get_mtc_timing_payload($route, $from, $to);
+    $code = (int)($res['http_code'] ?? 200);
+    unset($res['http_code']);
+    http_response_code($code);
+    echo json_encode($res, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }

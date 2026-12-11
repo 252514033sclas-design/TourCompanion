@@ -74,6 +74,14 @@ function resolveStopIds(mysqli $conn, string $name): array {
         return [];
     }
 
+    // Normalize common Chennai locality spellings (e.g. T. Nagar <-> Thyagaraya Nagar / Thiyagaraya Nagar)
+    $candidates = [$lower];
+    $collapsed = preg_replace('/[\.\s]+/', '', $lower);
+    if ($collapsed === 'tnagar' || $lower === 't. nagar' || $lower === 't.nagar' || $lower === 't nagar') {
+        $candidates = array_merge($candidates, ['thyagaraya nagar', 'thiyagaraya nagar', 't.nagar', 't. nagar']);
+    }
+    $candidates = array_values(array_unique($candidates));
+
     $ids = [];
 
     // 0. Direct stop_id match in transport_stops
@@ -92,38 +100,44 @@ function resolveStopIds(mysqli $conn, string $name): array {
     if (empty($ids)) {
         $stmt = $conn->prepare("SELECT stop_id FROM transport_stop_aliases WHERE LOWER(alias) = ?");
         if ($stmt) {
-            $stmt->bind_param("s", $lower);
-            $stmt->execute();
-            $res = $stmt->get_result();
-            while ($row = $res->fetch_row()) {
-                $ids[(string)$row[0]] = true;
+            foreach ($candidates as $cand) {
+                $stmt->bind_param("s", $cand);
+                $stmt->execute();
+                $res = $stmt->get_result();
+                while ($row = $res->fetch_row()) {
+                    $ids[(string)$row[0]] = true;
+                }
             }
             $stmt->close();
         }
     }
 
-    // 2. Exact stop_name match in transport_stops (always check to combine bus & metro stops sharing the same name)
+    // 2. Exact / prefix stop_name match in transport_stops
     $stmt = $conn->prepare("SELECT stop_id FROM transport_stops WHERE LOWER(stop_name) = ? OR LOWER(stop_name) LIKE CONCAT(?, ' %')");
     if ($stmt) {
-        $stmt->bind_param("ss", $lower, $lower);
-        $stmt->execute();
-        $res = $stmt->get_result();
-        while ($row = $res->fetch_row()) {
-            $ids[(string)$row[0]] = true;
+        foreach ($candidates as $cand) {
+            $stmt->bind_param("ss", $cand, $cand);
+            $stmt->execute();
+            $res = $stmt->get_result();
+            while ($row = $res->fetch_row()) {
+                $ids[(string)$row[0]] = true;
+            }
         }
         $stmt->close();
     }
 
     // 3. Partial LIKE match on stop_name if still unresolved
     if (empty($ids)) {
-        $pattern = '%' . $lower . '%';
         $stmt = $conn->prepare("SELECT stop_id FROM transport_stops WHERE LOWER(stop_name) LIKE ? LIMIT 25");
         if ($stmt) {
-            $stmt->bind_param("s", $pattern);
-            $stmt->execute();
-            $res = $stmt->get_result();
-            while ($row = $res->fetch_row()) {
-                $ids[(string)$row[0]] = true;
+            foreach ($candidates as $cand) {
+                $pattern = '%' . $cand . '%';
+                $stmt->bind_param("s", $pattern);
+                $stmt->execute();
+                $res = $stmt->get_result();
+                while ($row = $res->fetch_row()) {
+                    $ids[(string)$row[0]] = true;
+                }
             }
             $stmt->close();
         }

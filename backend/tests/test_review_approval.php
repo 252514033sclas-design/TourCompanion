@@ -27,10 +27,14 @@ function ra_assert(bool $cond, string $label): void {
 $conn->begin_transaction();
 
 $normalUser = $conn->query("SELECT id, name, is_admin FROM users WHERE is_admin = 0 ORDER BY id ASC LIMIT 1")->fetch_assoc();
+if (!$normalUser) {
+    $conn->query("INSERT INTO users (name, email, password_hash, is_admin) VALUES ('CI Normal User', 'ci_normal@example.test', 'x', 0)");
+    $normalUser = ['id' => $conn->insert_id, 'name' => 'CI Normal User', 'is_admin' => 0];
+}
 $adminUser = $conn->query("SELECT id, name, is_admin FROM users WHERE is_admin = 1 ORDER BY id ASC LIMIT 1")->fetch_assoc();
-if (!$normalUser || !$adminUser) {
-    fwrite(STDERR, "Need both non-admin and admin users in tourcompanion_test.users\n");
-    exit(1);
+if (!$adminUser) {
+    $conn->query("INSERT INTO users (name, email, password_hash, is_admin) VALUES ('CI Admin User', 'ci_admin@example.test', 'x', 1)");
+    $adminUser = ['id' => $conn->insert_id, 'name' => 'CI Admin User', 'is_admin' => 1];
 }
 
 $normalToken = 'Bearer ' . issue_auth_token($normalUser);
@@ -129,7 +133,7 @@ $coordRes = review_staged_record($conn, ['action' => 'apply_coordinates', 'stagi
 ra_assert($coordRes['http_code'] === 200, 'apply_coordinates succeeds when confirmed & delta < 500m');
 
 // Audit check
-$auditRow = $conn->query("SELECT * FROM destination_approval_audit WHERE staging_id = {$pendingId} AND action = 'apply_coordinates' LIMIT 1")->fetch_assoc();
+$auditRow = $conn->query("SELECT * FROM destination_approval_audit WHERE staging_id = {$pendingId} AND action = 'apply_coordinates' ORDER BY id DESC LIMIT 1")->fetch_assoc();
 ra_assert($auditRow !== null && (int)$auditRow['approved_by_user_id'] === (int)$adminUser['id'], 'Audit row recorded for coordinate update');
 
 // MTC suffix normalization check (15+ routes)

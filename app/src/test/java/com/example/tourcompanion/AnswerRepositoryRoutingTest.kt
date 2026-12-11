@@ -25,7 +25,7 @@ import org.junit.Test
 class AnswerRepositoryRoutingTest {
 
     private lateinit var repository: AnswerRepository
-    private val testBackendUrl = "http://127.0.0.1/tourcompanion/api/ask.php"
+    private val testBackendUrl = "http://127.0.0.1/tourcompanion/api/query.php"
 
     // A lightweight Context stub for JVM unit testing
     private class TestContext : ContextWrapper(null) {

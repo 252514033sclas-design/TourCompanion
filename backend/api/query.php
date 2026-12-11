@@ -158,6 +158,28 @@ if (preg_match('/\b(?:get\s+a\s+taxi|book\s+a\s+taxi|taxi|cab)\b/i', $cleanQ) ||
     exit;
 }
 
+if (preg_match('/\b(?:lost\s+(?:my\s+)?wallet|lose\s+(?:my\s+)?wallet|stolen\s+wallet)\b/i', $cleanQ)) {
+    $ans = "If your wallet is lost, secure or block payment cards immediately and report important identification documents at the nearest police station or via 112.";
+    $stmt = $conn->prepare("SELECT answer FROM travel_tips WHERE LOWER(topic) = 'lost wallet' LIMIT 1");
+    if ($stmt && $stmt->execute()) {
+        $r = $stmt->get_result()->fetch_assoc();
+        if ($r && !empty($r['answer'])) {
+            $ans = (string)$r['answer'];
+        }
+        $stmt->close();
+    }
+    echo json_encode([
+        'success' => true,
+        'intent' => 'TRAVEL_TIP',
+        'requires_gemma' => false,
+        'verified_info_available' => true,
+        'topic' => 'Lost Wallet',
+        'answer' => $ans,
+        'deterministic_answer' => $ans
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
 // ==========================================================================
 // 1️⃣b  WEATHER INTENT (Verified IMD RMC Chennai MySQL data only)
 // ==========================================================================
@@ -267,6 +289,43 @@ if (preg_match('/\b(?:best\s+time\s+to\s+visit|data\s+sources|where\s+do\s+you\s
 }
 
 // ==========================================================================
+// 1️⃣d  MTC BUS TIMING INTENT (live mtc-timing.php + graceful cache fallback)
+// ==========================================================================
+if (preg_match('/\b(?:timing|timings|schedule|departures?|when\s+does\s+bus)\b/i', $cleanQ) &&
+    preg_match('/\b(?:bus\s+)?([0-9]{1,3}[A-Z]{0,3})\b/i', $question, $rm)) {
+    $routeCode = strtoupper($rm[1]);
+    $fromStop = '';
+    if (preg_match('/\bfrom\s+([a-z0-9\.\s]+?)(?:\s+to\s+|$)/i', $cleanQ, $fm)) {
+        $fromStop = trim($fm[1]);
+    }
+    require_once __DIR__ . '/mtc-timing.php';
+    $mtc = get_mtc_timing_payload($routeCode, $fromStop, '');
+    $asOf = !empty($mtc['cached_at']) ? date('d M Y, h:i A', strtotime((string)$mtc['cached_at'])) : date('d M Y, h:i A');
+
+    if (($mtc['status'] ?? '') === 'success' && !empty($mtc['timings'])) {
+        $timesList = implode(', ', array_slice($mtc['timings'], 0, 10));
+        $staleTag = !empty($mtc['stale_fallback']) ? ' (cached fallback)' : '';
+        $ans = "Scheduled departures for MTC Bus {$mtc['route']} from {$mtc['origin']} to {$mtc['destination']}: {$timesList}. (as of {$asOf}, source: MTC{$staleTag})";
+    } elseif (($mtc['status'] ?? '') === 'multiple_origins') {
+        $ans = "{$mtc['message']} (as of {$asOf}, source: MTC)";
+    } else {
+        $ans = ($mtc['message'] ?? "Unable to fetch timings for route {$routeCode}.") . " (as of {$asOf}, source: MTC)";
+    }
+
+    echo json_encode([
+        'success' => true,
+        'intent' => 'MTC_BUS_TIMING',
+        'requires_gemma' => false,
+        'verified_info_available' => (($mtc['status'] ?? '') === 'success'),
+        'topic' => "Bus {$routeCode} Timings",
+        'verified_facts' => $mtc,
+        'answer' => $ans,
+        'deterministic_answer' => $ans,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// ==========================================================================
 // 2️⃣  TRANSPORT_ROUTE_SEARCH
 //     Covers: Tanglish (ku/la), English "which bus/metro", "by bus/metro",
 //     "how do I go … by", "route from … to", "take the/a bus/metro", etc.
@@ -278,6 +337,7 @@ $englishRouteCues = [
     'by metro', 'by bus', 'by train',
     'take the metro', 'take a metro', 'take the bus', 'take a bus',
     'take the train', 'take a train',
+    'want to go', 'need to go', 'going to',
     'how do i go', 'how do i get', 'how to go', 'how to get',
     'route from', 'route to',
     'how can i reach', 'how do i reach',
@@ -877,6 +937,28 @@ if (preg_match('/\b(?:get\s+a\s+taxi|book\s+a\s+taxi|taxi|cab)\b/i', $cleanQ) ||
         'requires_gemma' => false,
         'verified_info_available' => true,
         'topic' => 'Taxi & Cab',
+        'answer' => $ans,
+        'deterministic_answer' => $ans
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+if (preg_match('/\b(?:lost\s+(?:my\s+)?wallet|lose\s+(?:my\s+)?wallet|stolen\s+wallet)\b/i', $cleanQ)) {
+    $ans = "If your wallet is lost, secure or block payment cards immediately and report important identification documents at the nearest police station or via 112.";
+    $stmt = $conn->prepare("SELECT answer FROM travel_tips WHERE LOWER(topic) = 'lost wallet' LIMIT 1");
+    if ($stmt && $stmt->execute()) {
+        $r = $stmt->get_result()->fetch_assoc();
+        if ($r && !empty($r['answer'])) {
+            $ans = (string)$r['answer'];
+        }
+        $stmt->close();
+    }
+    echo json_encode([
+        'success' => true,
+        'intent' => 'TRAVEL_TIP',
+        'requires_gemma' => false,
+        'verified_info_available' => true,
+        'topic' => 'Lost Wallet',
         'answer' => $ans,
         'deterministic_answer' => $ans
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -1890,6 +1972,51 @@ if (function_exists('classify_intent_with_local_llm') && function_exists('is_loc
             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             exit;
         }
+    }
+}
+
+// ==========================================================================
+// 7️⃣b  DETERMINISTIC TRAVEL TIPS FALLBACK (from verified MySQL travel_tips)
+// ==========================================================================
+$tipsRes = $conn->query("SELECT topic, keywords, answer FROM travel_tips ORDER BY id ASC");
+if ($tipsRes) {
+    $bestTip = null;
+    $bestScore = 0;
+    $qLowerTips = strtolower($cleanQ);
+    while ($tipRow = $tipsRes->fetch_assoc()) {
+        $topic = (string)($tipRow['topic'] ?? '');
+        $kwRaw = (string)($tipRow['keywords'] ?? '');
+        $ansText = (string)($tipRow['answer'] ?? '');
+        if ($ansText === '') continue;
+        $score = 0;
+        $topicLower = strtolower(trim($topic));
+        if ($topicLower !== '' && preg_match('/\b' . preg_quote($topicLower, '/') . '\b/i', $qLowerTips)) {
+            $score += 12;
+        }
+        foreach (explode(',', $kwRaw) as $kw) {
+            $kw = strtolower(trim($kw));
+            if ($kw === '' || strpos($kw, '?') !== false) continue;
+            if (preg_match('/\b' . preg_quote($kw, '/') . '\b/i', $qLowerTips)) {
+                $score += (strpos($kw, ' ') !== false) ? (8 + strlen($kw)) : 3;
+            }
+        }
+        if ($score > $bestScore) {
+            $bestScore = $score;
+            $bestTip = ['topic' => $topic, 'answer' => $ansText];
+        }
+    }
+    if ($bestTip !== null && $bestScore >= 3) {
+        echo json_encode([
+            'success'                 => true,
+            'intent'                  => 'TRAVEL_TIP',
+            'requires_gemma'          => false,
+            'verified_info_available' => true,
+            'topic'                   => $bestTip['topic'],
+            'verified_facts'          => new stdClass(),
+            'answer'                  => $bestTip['answer'],
+            'deterministic_answer'    => $bestTip['answer'],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
     }
 }
 

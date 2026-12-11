@@ -21,7 +21,7 @@ jobs:
           php-version: '8.2'
 
       - name: Lint PHP backend files
-        run: find backend/api -name "*.php" -print0 | xargs -0 -n1 php -l
+        run: find backend -maxdepth 3 -name "*.php" -print0 | xargs -0 -n1 php -l
 
       - name: Verify Excel test workbook exists
         run: test -f Semmozhi_Complete_TestCases.xlsx
@@ -52,6 +52,7 @@ jobs:
       DB_NAME: tourcompanion_test
       DB_USER: ci_user
       DB_PASS: ci_password
+      AUTH_TOKEN_SECRET: ci_test_hmac_secret_value_for_github_actions_only
       SEMMOZHI_WEB_URL: http://127.0.0.1:8080/tourcompanion
       SEMMOZHI_API_URL: http://127.0.0.1:8080/tourcompanion/api
 
@@ -68,6 +69,15 @@ jobs:
       - name: Import CI schema & seed data into tourcompanion_test
         run: |
           mysql -h 127.0.0.1 -P 3306 -u ci_user -pci_password tourcompanion_test < ci-tests/db/schema_and_seed.sql
+          php backend/migrations/add_imd_weather_tables.php
+          php backend/migrations/add_data_pipeline_tables.php
+
+      - name: Run Offline Backend Data Pipeline & Approval Tests
+        run: |
+          php backend/tests/test_imd_scraper.php
+          php backend/tests/test_data_pipeline.php
+          php backend/tests/test_wikidata_collector.php
+          php backend/tests/test_review_approval.php
 
       - name: Setup Node.js 20
         uses: actions/setup-node@v4

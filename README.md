@@ -1,58 +1,114 @@
-# TourCompanion
+# TourCompanion — Semmozhi
 
-Android travel companion (Semmozhi). Works **fully offline** out of the box using built-in travel tips.
+**TourCompanion (Semmozhi)** is a Chennai travel assistant consisting of an Android app (Kotlin), a responsive Web App (React + Vite + TypeScript), a PHP + MySQL/MariaDB backend, an optional local LLM (`llama-server`), and a multi-source verified data-collection pipeline.
 
-## Run the app
-1. Open the project in Android Studio, **Sync Project with Gradle Files**.
-2. Run on a device or emulator.
+## Architecture & Data-Collection Pipeline
 
-## Optional: AI answers for questions the built-in tips cannot answer
-The app never contains an API key. Instead it calls a small backend you run yourself.
+```text
+Trusted Web Sources (IMD RMC Chennai, Wikidata SPARQL, Wikivoyage API, MTC Chennai)
+        │
+        ▼
+Web Scraper / API Collector  (backend/collector/run_collector.php)
+        │  robots.txt & terms check, rate limits, honest User-Agent, raw snapshots
+        ▼
+Extract, Clean & Normalize   (strip HTML, cap lengths, Unicode/script checks)
+        │
+        ▼
+Validate & Stage             (bounds/drift checks -> *_staging tables)
+        │
+        ▼
+Admin Review & Approval      (Web Data Sources UI + destination-sources.php, HMAC token)
+        │
+        ▼
+MySQL Database               (tour_companion: destinations, weather, warnings, gtfs_*)
+        │
+        ▼
+PHP REST API                 (backend/api/*.php via XAMPP Apache)
+        │
+        ├───────────────────────────────┐
+        ▼                               ▼
+Android App (Kotlin)            Web App (React + Vite)
+        │                               │
+        └───────────────┬───────────────┘
+                        ▼
+             Semmozhi Assistant (query.php)
+```
 
-1. Create a **new** API key in the Claude Platform console (revoke any key that was ever pasted in code or chat).
-2. Run the proxy in `backend/`:
+For full source licences, attribution text, and `robots.txt`/terms status, see [SOURCES.md](SOURCES.md).
+
+---
+
+## Setup & Running Locally (XAMPP)
+
+### 1. Secrets Configuration (`config_secrets.php`)
+Never commit real secrets. Copy the example file and set a strong random HMAC signing secret (used for signed auth bearer tokens with 7-day expiry):
+
+```powershell
+Copy-Item backend\config_secrets.example.php backend\config_secrets.php
+```
+
+Edit `backend/config_secrets.php` and replace the placeholder `AUTH_TOKEN_SECRET` with a random 64-character hex string (or set the `AUTH_TOKEN_SECRET` environment variable).
+
+### 2. TLS & MTC CA Bundle
+All backend cURL calls enforce `CURLOPT_SSL_VERIFYPEER = true` and `CURLOPT_SSL_VERIFYHOST = 2`.
+- `mtcbus.tn.gov.in` omits its Sectigo intermediate certificate during TLS handshake. The project-specific bundle `backend/certs/mtcbus-ca-bundle.pem` is included and used automatically by `backend/api/mtc-timing.php` and `backend/collector/MtcVerificationAdapter.php`.
+- General HTTPS requests use `C:\xampp\php\extras\ssl\cacert.pem` (or the system CA bundle).
+
+### 3. XAMPP (Apache + MySQL) & Backend Deployment
+1. Start **Apache** and **MySQL** in XAMPP Control Panel (ports `80` and `3306`).
+2. Import the database schema and run migrations:
+   ```powershell
+   & "C:\xampp\mysql\bin\mysql.exe" -u root -e "CREATE DATABASE IF NOT EXISTS tour_companion;"
+   & "C:\xampp\php\php.exe" backend\migrations\add_imd_weather_tables.php
+   & "C:\xampp\php\php.exe" backend\migrations\add_data_pipeline_tables.php
    ```
-   cd backend
-   $env:ANTHROPIC_API_KEY="your-new-key"     # PowerShell
-   node server.js
+3. Deploy `backend/` files to XAMPP docroot `C:\xampp\htdocs\tourcompanion\`:
+   ```powershell
+   Copy-Item -Recurse -Force backend\* C:\xampp\htdocs\tourcompanion\
    ```
-3. Deploy it somewhere with **HTTPS** (a cloud function / small host) and put its address in
-   `app/src/main/java/com/example/tourcompanion/AppConfig.kt`:
-   `const val AI_PROXY_URL = "https://your-host.example.com/ask"`
-4. Leave `AI_PROXY_URL` empty to stay offline.
 
-## Safety notes
-- Emergency button opens the dialer with 112; the user presses call.
-- "Tell someone I'm safe" opens the share sheet; nothing is sent automatically.
+### 4. Web App (React + Vite)
+```powershell
+cd web-app
+npm install
+npm run dev -- --port 5173
+```
+Open `http://localhost:5173` in your browser.
 
-## The 25 screens (Home has 4 bottom tabs: Home, Explore, Safety, Profile)
-1 Splash - 2 Home - 3 Ask Semmozhi - 4 Safety Check-in - 5 Emergency (112) - 6 Voice Check - 7 Helplines -
-8 My Emergency Contact - 9 Useful Phrases - 10 Tamil phrases - 11 Hindi phrases - 12 Travel Tips (topics) -
-13-21 nine tip topics (Transport, Money & Payments, Food & Water, Hotels & Stay, Health & Weather, Safety & Planning,
-Scams & Fraud, Culture & Customs, Phone/Internet/Documents) - 22 Packing Checklist - 23 Budget Calculator -
-24 Settings - 25 About.
-Screens 10-11 share one class (PhrasesListActivity) and 13-21 share another (TipsCategoryActivity).
+---
 
-## Teaching Semmozhi more
-Everything she knows is in `app/src/main/res/raw/`:
-- `tips.json` - travel tips (topic, comma-separated keywords, one or more answers). Keywords may be in Tamil/Hindi script.
-- `phrases.json` - phrase books. `packing.json` - packing checklist.
-After editing `tips.json`, raise `DATABASE_VERSION` in `TravelDatabaseHelper.kt` so phones rebuild the table.
-Small talk (hello, thanks, who are you...) is in `SmallTalk.kt`; distress words are in `TipMatcher.kt`.
+## Data Collector Commands
 
-## Tests
-`app/src/test/.../TipMatcherTest.kt` - run it from Android Studio (no phone needed).
+Run the unified collector CLI (`backend/collector/run_collector.php`):
 
-## Accounts
-- The login screen (Create account / Log in / Continue as guest) appears on first launch and after logging out.
-- Accounts live in an on-device SQLite database (`users.db`); passwords are stored only as salted PBKDF2 hashes.
-- The emergency contact and packing ticks are saved per user. Deleting an account (Profile tab, password required)
-  removes the account and all data saved for it. Emergency 112, helplines and tips work without an account.
-- This database is local to the phone. Sign-in across phones needs a cloud backend (for example Firebase Authentication
-  + Firestore), which needs your own project's `google-services.json`.
+```powershell
+# IMD RMC Chennai weather & district warnings (dry-run vs stage vs publish)
+& "C:\xampp\php\php.exe" backend\collector\run_collector.php --source=imd_chennai --dry-run
+& "C:\xampp\php\php.exe" backend\collector\run_collector.php --source=imd_chennai --publish
 
-## Design
-Teal + sunset-amber palette (`res/values/colors.xml`), light theme, gradient headers (`res/drawable/bg_hero.xml`,
-`bg_header*.xml`), rounded cards, colourful icon circles, Material button styles (`res/values/styles.xml`).
-Change the brand colour in one place: `colors.xml` (`primary`, `primary_dark`, `primary_light`) and the three gradient
-files. `EdgeToEdge.kt` keeps headers and the tab bar clear of the status bar and gesture bar on every screen.
+# Wikidata multilingual names & coordinates (stages for manual review; never overwrites destinations)
+& "C:\xampp\php\php.exe" backend\collector\run_collector.php --source=wikidata_destinations --dry-run
+& "C:\xampp\php\php.exe" backend\collector\run_collector.php --source=wikidata_destinations --stage
+
+# Wikivoyage Chennai travel notes (CC BY-SA 4.0)
+& "C:\xampp\php\php.exe" backend\collector\run_collector.php --source=wikivoyage_chennai --publish
+
+# MTC Bus route verification sample (compares against GTFS without overwriting)
+& "C:\xampp\php\php.exe" backend\collector\run_collector.php --source=mtc_chennai --publish
+```
+
+### Scheduled Task (Windows Task Scheduler)
+Register the recurring IMD Chennai weather sync (runs every 3 hours via `backend/scrapers/run_imd_sync.bat`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File backend\scrapers\setup_imd_scheduler.ps1
+```
+
+---
+
+## Known Limitations
+1. **IMD observations are not a forecast:** The IMD RMC Chennai weather card displays current station observations and district color-coded warnings rather than a multi-day meteorological forecast.
+2. **MTC verification covers a sample:** `MtcVerificationAdapter` checks a representative sample of active routes against GTFS rather than every route variant in Chennai, and never auto-overwrites GTFS tables.
+3. **Offline routing covers only the curated routes:** When the backend is unreachable, `OfflineTransitGraph` only routes between curated Chennai hubs and stops, not arbitrary stop pairs.
+4. **Cleartext HTTP on the LAN:** Local XAMPP development between the Android device/emulator and laptop uses `http://<LAN-IP>/tourcompanion/api/` over the local network (no TLS certificate on LAN).
+5. **Voice depends on device TTS:** Spoken responses in Ask Semmozhi rely on the Android device's / browser's installed Text-to-Speech engine and voice packs.

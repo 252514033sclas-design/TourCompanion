@@ -137,9 +137,17 @@ class AiAnswerClient(
                 if (answer.isEmpty() && json.has("verified_facts") && !json.isNull("verified_facts")) {
                     val facts = json.optJSONObject("verified_facts")
                     if (facts != null) {
+                        val parts = mutableListOf<String>()
                         val overview = facts.optString("overview").trim()
-                        if (overview.isNotEmpty()) {
-                            answer = overview
+                        val timings = facts.optString("timings").trim()
+                        val entryFee = facts.optString("entry_fee").trim()
+                        val safety = facts.optString("safety_tips").trim()
+                        if (overview.isNotEmpty()) parts += overview
+                        if (timings.isNotEmpty()) parts += "Visiting hours / Timings: $timings"
+                        if (entryFee.isNotEmpty()) parts += "Entry fee: $entryFee"
+                        if (safety.isNotEmpty()) parts += "Safety tips: $safety"
+                        if (parts.isNotEmpty()) {
+                            answer = parts.joinToString("\n")
                         }
                     }
                 }
