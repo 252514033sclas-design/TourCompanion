@@ -5,17 +5,15 @@ import {
   Home,
   MessageSquare,
   ShieldAlert,
-  Languages,
   User,
-  Mic,
   Luggage,
-  Wallet,
   Lightbulb,
   Menu,
   X,
   PhoneCall,
   LogOut,
   Settings,
+  Database,
 } from 'lucide-react'
 import semmozhiAvatar from '../assets/semmozhi.png'
 import { useAuth } from '../store/AuthContext'
@@ -25,11 +23,9 @@ const navItems = [
   { to: '/chat', label: 'Ask Semmozhi', icon: MessageSquare },
   { to: '/explore', label: 'Explore (56)', icon: Compass },
   { to: '/tips', label: 'Travel Tips', icon: Lightbulb },
-  { to: '/phrases', label: 'Useful Phrases', icon: Languages },
   { to: '/packing', label: 'Packing List', icon: Luggage },
-  { to: '/budget', label: 'Budget', icon: Wallet },
-  { to: '/voice-lab', label: 'Voice Lab', icon: Mic },
   { to: '/safety', label: 'Safety & 112', icon: ShieldAlert },
+  { to: '/data-sources', label: 'Data Sources', icon: Database },
   { to: '/profile', label: 'Profile', icon: User },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
@@ -181,7 +177,7 @@ export default function AppLayout() {
 
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-h-screen">
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-8">
+        <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-5 pb-24 lg:pb-6">
           <Outlet />
         </main>
       </div>

@@ -3,23 +3,20 @@ import { useNavigate } from 'react-router-dom'
 import {
   Compass,
   Lightbulb,
-  Languages,
   Luggage,
   MessageSquare,
-  Mic,
   PhoneCall,
-  ShieldCheck,
-  AlertTriangle,
-  Wallet,
   ArrowRight,
+  Clock,
 } from 'lucide-react'
 import { Badge, Button, Card, Skeleton } from '../components/ui'
+import { DashboardWeatherCard } from '../components/WeatherWidget'
+import { aiService, getLocalRecentQueries, type RecentQueryItem } from '../services/aiService'
 import { extractApiError } from '../services/apiClient'
 import { contentService } from '../services/contentService'
 import { destinationService } from '../services/destinationService'
-import { safetyService } from '../services/safetyService'
 import { useAuth } from '../store/AuthContext'
-import type { Destination, SafetyStatus, TravelTip } from '../types/api'
+import type { Destination, TravelTip } from '../types/api'
 import semmozhiAvatar from '../assets/semmozhi.png'
 
 export default function DashboardPage() {
@@ -28,7 +25,7 @@ export default function DashboardPage() {
 
   const [destinations, setDestinations] = useState<Destination[]>([])
   const [tips, setTips] = useState<TravelTip[]>([])
-  const [safetyStatus, setSafetyStatus] = useState<SafetyStatus | null>(null)
+  const [recentQueries, setRecentQueries] = useState<RecentQueryItem[]>(() => getLocalRecentQueries(user?.id))
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -48,10 +45,14 @@ export default function DashboardPage() {
 
         if (user?.id) {
           refreshProfile().catch(() => {})
-          const st = await safetyService.getLatestStatus(user.id).catch(() => null)
-          if (active && st?.checkin) {
-            setSafetyStatus(st.checkin)
+          const recent = await aiService
+            .getRecentQueries(user.id)
+            .catch(() => getLocalRecentQueries(user.id))
+          if (active) {
+            setRecentQueries(recent)
           }
+        } else if (active) {
+          setRecentQueries(getLocalRecentQueries(undefined))
         }
       } catch (err) {
         if (active) setError(extractApiError(err, 'Failed to load dashboard data.'))
@@ -81,11 +82,8 @@ export default function DashboardPage() {
   const quickActions = [
     { to: '/chat', title: 'Ask Semmozhi', desc: 'Bus, metro & REMEMBER route cards', icon: MessageSquare, tone: 'bg-teal-50 text-teal-700' },
     { to: '/explore', title: 'Explore Chennai', desc: 'Browse verified destinations', icon: Compass, tone: 'bg-amber-50 text-amber-700' },
-    { to: '/phrases', title: 'Useful Phrases', desc: 'Tamil, Hindi & English with voice', icon: Languages, tone: 'bg-blue-50 text-blue-700' },
     { to: '/tips', title: 'Travel Tips', desc: 'Local guidance & etiquette', icon: Lightbulb, tone: 'bg-emerald-50 text-emerald-700' },
     { to: '/packing', title: 'Packing List', desc: 'Track trip essentials', icon: Luggage, tone: 'bg-purple-50 text-purple-700' },
-    { to: '/budget', title: 'Budget Planner', desc: 'Estimate Chennai trip costs', icon: Wallet, tone: 'bg-indigo-50 text-indigo-700' },
-    { to: '/voice-lab', title: 'Voice Lab', desc: 'Speech rate, pitch & NameSpeaker', icon: Mic, tone: 'bg-cyan-50 text-cyan-700' },
   ]
 
   return (
@@ -136,8 +134,10 @@ export default function DashboardPage() {
         </div>
       )}
 
+      <DashboardWeatherCard />
+
       {/* Live Database Summary Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card>
           <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
             Active Destinations
@@ -163,30 +163,6 @@ export default function DashboardPage() {
               <span className="text-3xl font-bold text-slate-900">{tips.length}</span>
               <span className="text-xs text-slate-500 font-medium">Curated topics</span>
             </div>
-          )}
-        </Card>
-
-        <Card>
-          <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-            Safety Check-In Status
-          </div>
-          {loading ? (
-            <Skeleton className="h-8 w-28 mt-2" />
-          ) : safetyStatus ? (
-            <div className="mt-2 flex items-center gap-2">
-              {safetyStatus.status === 'safe' ? (
-                <Badge tone="teal">
-                  <ShieldCheck className="w-3.5 h-3.5 mr-1" /> Safe
-                </Badge>
-              ) : (
-                <Badge tone="red">
-                  <AlertTriangle className="w-3.5 h-3.5 mr-1" /> Need Help
-                </Badge>
-              )}
-              <span className="text-xs text-slate-500 truncate">{safetyStatus.checked_at}</span>
-            </div>
-          ) : (
-            <div className="mt-2 text-sm text-slate-500">No check-in recorded yet</div>
           )}
         </Card>
 
@@ -223,6 +199,62 @@ export default function DashboardPage() {
             </Card>
           ))}
         </div>
+      </div>
+
+      {/* Recently Asked */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold text-slate-900">Recently asked</h2>
+          <span className="text-xs text-slate-500">
+            {user?.id ? 'Synced with your account' : 'Saved on this browser'}
+          </span>
+        </div>
+        {recentQueries.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            {recentQueries.map((item) => (
+              <Card
+                key={item.question}
+                onClick={() => {
+                  if (item.answer) {
+                    navigate('/chat', { state: { savedQuery: item.question, savedAnswer: item.answer } })
+                  } else {
+                    navigate(`/chat?q=${encodeURIComponent(item.question)}`)
+                  }
+                }}
+                className="p-4 flex items-center gap-3.5"
+              >
+                <div className="p-2.5 rounded-full bg-teal-50 text-teal-700 shrink-0">
+                  <Clock className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold text-sm text-slate-900 truncate">{item.question}</div>
+                  <div className="text-xs text-slate-500 mt-0.5">
+                    {item.answer ? 'Tap to view saved answer' : 'Tap to ask again'}
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+              </Card>
+            ))}
+          </div>
+        ) : (
+          <Card
+            onClick={() => navigate('/chat')}
+            className="p-4 flex items-center justify-between gap-3.5"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="p-2.5 rounded-full bg-teal-50 text-teal-700 shrink-0">
+                <Clock className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="font-semibold text-sm text-slate-900">No recent questions yet</div>
+                <div className="text-xs text-slate-500 mt-0.5">
+                  Ask Semmozhi about bus routes, metro stops, or Chennai places — your recent questions will appear here and sync with the app.
+                </div>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+          </Card>
+        )}
       </div>
 
       {/* Categories & Featured Destinations */}

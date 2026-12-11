@@ -5,6 +5,11 @@ import { Badge, Button, Card, Input, Modal, Skeleton } from '../components/ui'
 import { useDebounce } from '../hooks/useDebounce'
 import { extractApiError } from '../services/apiClient'
 import { destinationService } from '../services/destinationService'
+import {
+  dataSourcesService,
+  type DestinationNoteItem,
+  type DestinationSourceCheck,
+} from '../services/dataSourcesService'
 import type { Destination } from '../types/api'
 
 export default function ExplorePage() {
@@ -16,13 +21,24 @@ export default function ExplorePage() {
   const debouncedSearch = useDebounce(search, 180)
   const [category, setCategory] = useState('')
   const [selected, setSelected] = useState<Destination | null>(null)
+  const [sourceMap, setSourceMap] = useState<Record<number, DestinationSourceCheck>>({})
+  const [notes, setNotes] = useState<DestinationNoteItem[]>([])
 
   useEffect(() => {
     let active = true
-    destinationService
-      .listDestinations()
-      .then((list) => {
-        if (active) setDestinations(list)
+    Promise.all([
+      destinationService.listDestinations(),
+      dataSourcesService.getDestinationSources().catch(() => ({ destination_checks: [], notes: [] })),
+    ])
+      .then(([list, src]) => {
+        if (!active) return
+        setDestinations(list)
+        const map: Record<number, DestinationSourceCheck> = {}
+        src.destination_checks.forEach((c) => {
+          map[c.destination_id] = c
+        })
+        setSourceMap(map)
+        setNotes(src.notes)
       })
       .catch((err) => {
         if (active) setError(extractApiError(err, 'Failed to load destinations.'))
@@ -93,6 +109,22 @@ export default function ExplorePage() {
         </div>
       )}
 
+      {notes.length > 0 && (
+        <Card className="bg-teal-50/40 border-teal-200 space-y-2">
+          <div className="text-xs font-bold uppercase tracking-wide text-teal-800">
+            Chennai Travel Notes ({notes[0]?.attribution})
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs text-slate-700">
+            {notes.slice(0, 2).map((n) => (
+              <div key={n.note_type} className="bg-white rounded-xl p-2.5 border border-slate-200/70">
+                <div className="font-semibold text-slate-900 capitalize">{n.note_type.replace(/_/g, ' ')}</div>
+                <p className="mt-1 line-clamp-3">{n.note_text}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -121,6 +153,13 @@ export default function ExplorePage() {
                 </div>
                 <Badge tone="teal">{d.category || 'Chennai'}</Badge>
                 <h3 className="font-bold text-slate-900 mt-2">{d.name}</h3>
+                {(sourceMap[d.id]?.tamil_name || sourceMap[d.id]?.hindi_name) && (
+                  <div className="text-[11px] text-teal-800 mt-0.5 space-y-0.5">
+                    {sourceMap[d.id]?.tamil_name && <div>TA: {sourceMap[d.id].tamil_name}</div>}
+                    {sourceMap[d.id]?.hindi_name && <div>HI: {sourceMap[d.id].hindi_name}</div>}
+                    <div className="text-[10px] text-slate-400">Source: {sourceMap[d.id].attribution}</div>
+                  </div>
+                )}
                 <p className="text-xs text-slate-600 mt-1 line-clamp-3">{d.overview}</p>
               </div>
               <div className="flex items-center justify-between text-xs text-teal-700 font-semibold pt-2 border-t border-slate-100">

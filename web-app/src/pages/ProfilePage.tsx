@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { LogOut, Mic, ShieldAlert, User as UserIcon } from 'lucide-react'
+import { LogOut, Settings, ShieldAlert, User as UserIcon } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Badge, Button, Card } from '../components/ui'
 import { useAuth } from '../store/AuthContext'
@@ -48,13 +48,13 @@ export default function ProfilePage() {
       </Card>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Card onClick={() => navigate('/voice-lab')} className="flex items-center gap-3">
+        <Card onClick={() => navigate('/settings')} className="flex items-center gap-3">
           <div className="p-2.5 rounded-xl bg-teal-50 text-teal-700">
-            <Mic className="w-5 h-5" />
+            <Settings className="w-5 h-5" />
           </div>
           <div>
-            <div className="font-semibold text-sm text-slate-900">Voice Lab</div>
-            <div className="text-xs text-slate-500">Pitch, speed &amp; Tamil name pronunciation</div>
+            <div className="font-semibold text-sm text-slate-900">Settings</div>
+            <div className="text-xs text-slate-500">Voice ON/OFF &amp; speaking speed</div>
           </div>
         </Card>
 
@@ -64,7 +64,7 @@ export default function ProfilePage() {
           </div>
           <div>
             <div className="font-semibold text-sm text-slate-900">Safety &amp; Helplines</div>
-            <div className="text-xs text-slate-500">MySQL check-in &amp; emergency contact</div>
+            <div className="text-xs text-slate-500">Emergency 112 &amp; Chennai helplines</div>
           </div>
         </Card>
       </div>

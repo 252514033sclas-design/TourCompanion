@@ -10,14 +10,12 @@ const DashboardPage = lazy(() => import('../pages/DashboardPage'))
 const ChatPage = lazy(() => import('../pages/ChatPage'))
 const ExplorePage = lazy(() => import('../pages/ExplorePage'))
 const TravelTipsPage = lazy(() => import('../pages/TravelTipsPage'))
-const UsefulPhrasesPage = lazy(() => import('../pages/UsefulPhrasesPage'))
 const PackingPage = lazy(() => import('../pages/PackingPage'))
-const BudgetPage = lazy(() => import('../pages/BudgetPage'))
-const VoiceLabPage = lazy(() => import('../pages/VoiceLabPage'))
 const SafetyPage = lazy(() => import('../pages/SafetyPage'))
 const EmergencyPage = lazy(() => import('../pages/EmergencyPage'))
 const ProfilePage = lazy(() => import('../pages/ProfilePage'))
 const SettingsPage = lazy(() => import('../pages/SettingsPage'))
+const DataSourcesPage = lazy(() => import('../pages/DataSourcesPage'))
 
 function PageFallback() {
   return (
@@ -42,14 +40,12 @@ export default function AppRoutes() {
             <Route path="/chat" element={<ChatPage />} />
             <Route path="/explore" element={<ExplorePage />} />
             <Route path="/tips" element={<TravelTipsPage />} />
-            <Route path="/phrases" element={<UsefulPhrasesPage />} />
             <Route path="/packing" element={<PackingPage />} />
-            <Route path="/budget" element={<BudgetPage />} />
-            <Route path="/voice-lab" element={<VoiceLabPage />} />
             <Route path="/safety" element={<SafetyPage />} />
             <Route path="/emergency" element={<EmergencyPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/data-sources" element={<DataSourcesPage />} />
           </Route>
         </Route>
 

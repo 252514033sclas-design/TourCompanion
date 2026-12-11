@@ -3,12 +3,14 @@ export interface User {
   name: string
   email: string
   language?: string
+  is_admin?: number
   created_at?: string
 }
 
 export interface AuthResponse {
   status: 'ok' | 'success' | 'error'
   message?: string
+  token?: string
   user_id?: number
   user?: User
 }

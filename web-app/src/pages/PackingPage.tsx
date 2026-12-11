@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { CheckSquare, Plus, RotateCcw, Square, Trash2 } from 'lucide-react'
+import { CheckSquare, Plus, RotateCcw, Square, Trash2, Umbrella } from 'lucide-react'
 import { Button, Card, Input } from '../components/ui'
+import { useImdWeather } from '../components/WeatherWidget'
 
 interface PackingItem {
   id: string
@@ -30,6 +31,7 @@ export default function PackingPage() {
       return DEFAULT_ITEMS
     }
   })
+  const { data: weather } = useImdWeather()
   const [newItem, setNewItem] = useState('')
 
   useEffect(() => {
@@ -54,8 +56,34 @@ export default function PackingPage() {
 
   const resetDefaults = () => setItems(DEFAULT_ITEMS)
 
+  const hasRainGear = items.some((i) => /umbrella|raincoat/i.test(i.label))
+  const addRainGear = () => {
+    if (!hasRainGear) {
+      setItems((prev) => [{ id: String(Date.now()), label: 'Umbrella / Raincoat (IMD weather rule)', checked: false }, ...prev])
+    }
+  }
+
   return (
     <div className="space-y-6 max-w-3xl">
+      {weather?.primary && (
+        <Card className="border-teal-200 bg-teal-50/50 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-sm text-slate-800">
+            <Umbrella className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-semibold">IMD Packing Rule</div>
+              <div className="text-xs text-slate-600">{weather.packing_suggestion}</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                Updated {weather.updated_display || weather.updated_at} - Source: {weather.source_name}
+              </div>
+            </div>
+          </div>
+          {weather.umbrella_advisory && !hasRainGear && (
+            <Button type="button" onClick={addRainGear}>
+              Add Umbrella / Raincoat
+            </Button>
+          )}
+        </Card>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Packing Checklist</h1>

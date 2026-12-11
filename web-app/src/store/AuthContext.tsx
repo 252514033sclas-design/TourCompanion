@@ -36,7 +36,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   useEffect(() => {
-    const onExpired = () => persistUser(null)
+    const onExpired = () => {
+      localStorage.removeItem('tc_token')
+      persistUser(null)
+    }
     window.addEventListener('tc-session-expired', onExpired)
     return () => window.removeEventListener('tc-session-expired', onExpired)
   }, [persistUser])
@@ -50,6 +53,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const res = await authService.login(email, password)
         if (!isOkStatus(res.status) || !res.user) {
           throw new Error(res.message || 'Invalid email or password')
+        }
+        if (res.token) {
+          localStorage.setItem('tc_token', res.token)
         }
         persistUser(res.user)
       } finally {
@@ -91,6 +97,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user?.id, persistUser])
 
   const logout = useCallback(() => {
+    localStorage.removeItem('tc_token')
     persistUser(null)
   }, [persistUser])
 
