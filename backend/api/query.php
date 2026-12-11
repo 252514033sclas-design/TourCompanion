@@ -159,6 +159,114 @@ if (preg_match('/\b(?:get\s+a\s+taxi|book\s+a\s+taxi|taxi|cab)\b/i', $cleanQ) ||
 }
 
 // ==========================================================================
+// 1️⃣b  WEATHER INTENT (Verified IMD RMC Chennai MySQL data only)
+// ==========================================================================
+if (preg_match('/\b(?:weather|rain|raining|rainy|umbrella|raincoat|temperature|temp|hot|heat|humidity|forecast|cyclone|storm|climate)\b/i', $cleanQ)) {
+    require_once __DIR__ . '/weather-status.php';
+    $wx = get_imd_weather_payload($conn);
+    $primary = $wx['primary'] ?? null;
+    $warn = $wx['chennai_warning'] ?? null;
+    $asOf = $wx['updated_display'] ?: 'not yet synced';
+
+    if ($primary) {
+        $lines = [];
+        $lines[] = "Chennai Weather ({$primary['station_name']}, {$primary['obs_date']}): {$primary['forecast_text']}.";
+        if ($warn) {
+            $lines[] = "District Warning ({$warn['district']}): {$warn['warning_type']} — {$warn['warning_text']}.";
+        }
+        if (!empty($wx['umbrella_advisory'])) {
+            $lines[] = "Umbrella / Packing Tip: Yes, carry an umbrella or raincoat today ({$wx['packing_suggestion']}).";
+        } else {
+            $lines[] = "Umbrella / Packing Tip: No rain recorded or active rain warning right now, so an umbrella is not required for rain (consider sun protection / water bottle).";
+        }
+        if (!empty($wx['is_stale']) && !empty($wx['stale_warning'])) {
+            $lines[] = "Note: {$wx['stale_warning']}";
+        }
+        $obsNote = !empty($wx['observed_display']) ? "observed {$wx['observed_display']}, " : '';
+        $lines[] = "({$obsNote}fetched {$asOf}, source: IMD)";
+        $weatherAnswer = implode("\n", $lines);
+    } else {
+        $weatherAnswer = "Chennai weather data is not stored yet. Please run the IMD Chennai sync first (source: IMD).";
+    }
+
+    if (isset($log) && $log) {
+        $log->bind_param('iss', $userId, $question, $weatherAnswer);
+        $log->execute();
+        $log->close();
+    }
+
+    echo json_encode([
+        'success'                 => true,
+        'intent'                  => 'WEATHER',
+        'requires_gemma'          => false,
+        'verified_info_available' => (bool)$primary,
+        'topic'                   => 'Chennai Weather',
+        'verified_facts'          => [
+            'station' => $primary,
+            'warning' => $warn,
+            'umbrella_advisory' => (bool)($wx['umbrella_advisory'] ?? false),
+            'packing_suggestion' => $wx['packing_suggestion'] ?? '',
+            'updated_at' => $wx['updated_at'] ?? null,
+            'source_name' => 'IMD',
+        ],
+        'answer'                  => $weatherAnswer,
+        'deterministic_answer'    => $weatherAnswer,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// ==========================================================================
+// 1️⃣c  COLLECTED CHENNAI NOTES (Wikivoyage CC BY-SA) & DATA SOURCES INTENT
+// ==========================================================================
+if (preg_match('/\b(?:best\s+time\s+to\s+visit|data\s+sources|where\s+do\s+you\s+get\s+your\s+data)\b/i', $cleanQ)) {
+    if (strpos($cleanQ, 'best time') !== false) {
+        require_once __DIR__ . '/destination-sources.php';
+        $dsPayload = get_destination_sources_payload($conn);
+        $bestNote = null;
+        foreach ($dsPayload['notes'] as $n) {
+            if ($n['note_type'] === 'best_time') {
+                $bestNote = $n;
+                break;
+            }
+        }
+        if ($bestNote) {
+            $asOf = date('d M Y', strtotime($bestNote['fetched_at']));
+            $ans = "Best time / climate for Chennai: {$bestNote['note_text']} (as of {$asOf}, source: {$bestNote['source_name']} - {$bestNote['licence']})";
+        } else {
+            $ans = "I don't have stored seasonal climate notes yet. Please run the Wikivoyage collector first.";
+        }
+        echo json_encode([
+            'success' => true,
+            'intent' => 'COLLECTED_NOTES',
+            'requires_gemma' => false,
+            'verified_info_available' => (bool)$bestNote,
+            'topic' => 'Best Time to Visit Chennai',
+            'answer' => $ans,
+            'deterministic_answer' => $ans,
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    require_once __DIR__ . '/data-sources.php';
+    $srcPayload = get_data_sources_payload($conn);
+    $lines = ["TourCompanion uses these verified data sources:"];
+    foreach ($srcPayload['sources'] as $s) {
+        $lines[] = "• {$s['name']} ({$s['licence_name']}) — {$s['row_count']} rows, status: {$s['last_run_status']}, updated: {$s['updated_display']}";
+    }
+    $ans = implode("\n", $lines);
+    echo json_encode([
+        'success' => true,
+        'intent' => 'DATA_SOURCES',
+        'requires_gemma' => false,
+        'verified_info_available' => !empty($srcPayload['sources']),
+        'topic' => 'Data Sources',
+        'answer' => $ans,
+        'deterministic_answer' => $ans,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// ==========================================================================
 // 2️⃣  TRANSPORT_ROUTE_SEARCH
 //     Covers: Tanglish (ku/la), English "which bus/metro", "by bus/metro",
 //     "how do I go … by", "route from … to", "take the/a bus/metro", etc.
@@ -775,6 +883,114 @@ if (preg_match('/\b(?:get\s+a\s+taxi|book\s+a\s+taxi|taxi|cab)\b/i', $cleanQ) ||
     exit;
 }
 
+// ==========================================================================
+// 1️⃣b  WEATHER INTENT (Verified IMD RMC Chennai MySQL data only)
+// ==========================================================================
+if (preg_match('/\b(?:weather|rain|raining|rainy|umbrella|raincoat|temperature|temp|hot|heat|humidity|forecast|cyclone|storm|climate)\b/i', $cleanQ)) {
+    require_once __DIR__ . '/weather-status.php';
+    $wx = get_imd_weather_payload($conn);
+    $primary = $wx['primary'] ?? null;
+    $warn = $wx['chennai_warning'] ?? null;
+    $asOf = $wx['updated_display'] ?: 'not yet synced';
+
+    if ($primary) {
+        $lines = [];
+        $lines[] = "Chennai Weather ({$primary['station_name']}, {$primary['obs_date']}): {$primary['forecast_text']}.";
+        if ($warn) {
+            $lines[] = "District Warning ({$warn['district']}): {$warn['warning_type']} — {$warn['warning_text']}.";
+        }
+        if (!empty($wx['umbrella_advisory'])) {
+            $lines[] = "Umbrella / Packing Tip: Yes, carry an umbrella or raincoat today ({$wx['packing_suggestion']}).";
+        } else {
+            $lines[] = "Umbrella / Packing Tip: No rain recorded or active rain warning right now, so an umbrella is not required for rain (consider sun protection / water bottle).";
+        }
+        if (!empty($wx['is_stale']) && !empty($wx['stale_warning'])) {
+            $lines[] = "Note: {$wx['stale_warning']}";
+        }
+        $obsNote = !empty($wx['observed_display']) ? "observed {$wx['observed_display']}, " : '';
+        $lines[] = "({$obsNote}fetched {$asOf}, source: IMD)";
+        $weatherAnswer = implode("\n", $lines);
+    } else {
+        $weatherAnswer = "Chennai weather data is not stored yet. Please run the IMD Chennai sync first (source: IMD).";
+    }
+
+    if (isset($log) && $log) {
+        $log->bind_param('iss', $userId, $question, $weatherAnswer);
+        $log->execute();
+        $log->close();
+    }
+
+    echo json_encode([
+        'success'                 => true,
+        'intent'                  => 'WEATHER',
+        'requires_gemma'          => false,
+        'verified_info_available' => (bool)$primary,
+        'topic'                   => 'Chennai Weather',
+        'verified_facts'          => [
+            'station' => $primary,
+            'warning' => $warn,
+            'umbrella_advisory' => (bool)($wx['umbrella_advisory'] ?? false),
+            'packing_suggestion' => $wx['packing_suggestion'] ?? '',
+            'updated_at' => $wx['updated_at'] ?? null,
+            'source_name' => 'IMD',
+        ],
+        'answer'                  => $weatherAnswer,
+        'deterministic_answer'    => $weatherAnswer,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// ==========================================================================
+// 1️⃣c  COLLECTED CHENNAI NOTES (Wikivoyage CC BY-SA) & DATA SOURCES INTENT
+// ==========================================================================
+if (preg_match('/\b(?:best\s+time\s+to\s+visit|data\s+sources|where\s+do\s+you\s+get\s+your\s+data)\b/i', $cleanQ)) {
+    if (strpos($cleanQ, 'best time') !== false) {
+        require_once __DIR__ . '/destination-sources.php';
+        $dsPayload = get_destination_sources_payload($conn);
+        $bestNote = null;
+        foreach ($dsPayload['notes'] as $n) {
+            if ($n['note_type'] === 'best_time') {
+                $bestNote = $n;
+                break;
+            }
+        }
+        if ($bestNote) {
+            $asOf = date('d M Y', strtotime($bestNote['fetched_at']));
+            $ans = "Best time / climate for Chennai: {$bestNote['note_text']} (as of {$asOf}, source: {$bestNote['source_name']} - {$bestNote['licence']})";
+        } else {
+            $ans = "I don't have stored seasonal climate notes yet. Please run the Wikivoyage collector first.";
+        }
+        echo json_encode([
+            'success' => true,
+            'intent' => 'COLLECTED_NOTES',
+            'requires_gemma' => false,
+            'verified_info_available' => (bool)$bestNote,
+            'topic' => 'Best Time to Visit Chennai',
+            'answer' => $ans,
+            'deterministic_answer' => $ans,
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    require_once __DIR__ . '/data-sources.php';
+    $srcPayload = get_data_sources_payload($conn);
+    $lines = ["TourCompanion uses these verified data sources:"];
+    foreach ($srcPayload['sources'] as $s) {
+        $lines[] = "• {$s['name']} ({$s['licence_name']}) — {$s['row_count']} rows, status: {$s['last_run_status']}, updated: {$s['updated_display']}";
+    }
+    $ans = implode("\n", $lines);
+    echo json_encode([
+        'success' => true,
+        'intent' => 'DATA_SOURCES',
+        'requires_gemma' => false,
+        'verified_info_available' => !empty($srcPayload['sources']),
+        'topic' => 'Data Sources',
+        'answer' => $ans,
+        'deterministic_answer' => $ans,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
 // --- Time-Constrained Layover / Transit Itinerary Planner ---
 $layoverHours = null;
 if (preg_match('/\b(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/i', $cleanQ, $hm)) {
@@ -1073,6 +1289,12 @@ if (!$hasProximity && !$hasUnsupportedPlanning) {
             $isDiscovery = true;
             break;
         }
+    }
+    if (!$isDiscovery && preg_match('/\b(?:places?|spots?|attractions?)\b.*\b(?:go|visit|see|explore|enjoy)\b/i', $cleanQ)) {
+        $isDiscovery = true;
+    }
+    if (!$isDiscovery && preg_match('/\b(?:one\s+day|1\s+day|holiday|weekend|vacation|trip)\b.*\b(?:chennai|places?|visit|go|explore|enjoy)\b/i', $cleanQ)) {
+        $isDiscovery = true;
     }
 }
 
@@ -1411,6 +1633,22 @@ if ($matchedDestId !== null) {
             'things_to_do'=> $row['things_to_do'] ?? null,
             'safety_tips' => $row['safety_tips']  ?? null,
         ];
+        // Enrich with verified collected multilingual names (Wikidata CC0) ONLY when approved
+        $srcStmt = $conn->prepare("SELECT tamil_name, hindi_name, wikidata_qid, verified_on, attribution FROM destination_source_checks WHERE destination_id = ? AND approval_status = 'approved' LIMIT 1");
+        if ($srcStmt) {
+            $srcStmt->bind_param('i', $matchedDestId);
+            if ($srcStmt->execute()) {
+                $srcRow = $srcStmt->get_result()->fetch_assoc();
+                if ($srcRow) {
+                    if (!empty($srcRow['tamil_name'])) $facts['tamil_name'] = trim(strip_tags((string)$srcRow['tamil_name']));
+                    if (!empty($srcRow['hindi_name'])) $facts['hindi_name'] = trim(strip_tags((string)$srcRow['hindi_name']));
+                    if (!empty($srcRow['wikidata_qid'])) $facts['wikidata_qid'] = (string)$srcRow['wikidata_qid'];
+                    $asOf = $srcRow['verified_on'] ? date('d M Y', strtotime((string)$srcRow['verified_on'])) : date('d M Y');
+                    $facts['collected_attribution'] = "as of {$asOf}, source: " . ($srcRow['attribution'] ?? 'Wikidata (CC0)');
+                }
+            }
+            $srcStmt->close();
+        }
     }
 
     $hasFoodCue = (bool)preg_match('/\bfood\b|\bmeal\b|\brestaurant\b/i', $question);
@@ -1478,6 +1716,181 @@ if ($matchedDestId !== null) {
         'deterministic_answer'  => $gemmaUsed ? null : null,   // facts are always in verified_facts
     ], JSON_UNESCAPED_UNICODE);
     exit;
+}
+
+// ==========================================================================
+// 7️⃣.5️⃣  LOCAL LLM NLU FALLBACK (Intent + Entity Extraction -> MySQL Retrieval)
+// Runs ONLY when fast deterministic rules did not match, and ONLY retrieves
+// verified facts from MySQL — never invents routes, timings, or places.
+// ==========================================================================
+if (function_exists('classify_intent_with_local_llm') && function_exists('is_local_ai_available') && is_local_ai_available()) {
+    $nlu = classify_intent_with_local_llm($question);
+    if (is_array($nlu) && ($nlu['intent'] ?? 'UNKNOWN') !== 'UNKNOWN') {
+        $nluIntent = $nlu['intent'];
+        $nluDest   = $nlu['destination'];
+
+        if ($nluIntent === 'DESTINATION_DISCOVERY') {
+            $res = $conn->query("SELECT id, name, category, area, overview FROM destinations WHERE is_active = 1 AND city = 'Chennai' ORDER BY id ASC LIMIT 5");
+            $chosen = [];
+            if ($res) {
+                while ($row = $res->fetch_assoc()) {
+                    $chosen[] = [
+                        'id'       => (int)$row['id'],
+                        'name'     => (string)$row['name'],
+                        'category' => (string)$row['category'],
+                        'area'     => (string)($row['area'] ?? 'Chennai'),
+                        'overview' => (string)($row['overview'] ?? ''),
+                    ];
+                }
+            }
+            if (!empty($chosen)) {
+                $detLines = ["Here are verified places you can visit in Chennai:"];
+                foreach ($chosen as $d) {
+                    $detLines[] = "• {$d['name']} ({$d['category']} in {$d['area']})";
+                }
+                $detAnswer = implode("\n", $detLines);
+                echo json_encode([
+                    'success'                 => true,
+                    'intent'                  => 'DESTINATION_DISCOVERY',
+                    'requires_gemma'          => false,
+                    'verified_info_available' => true,
+                    'topic'                   => 'Chennai Destinations',
+                    'verified_facts'          => ['count' => count($chosen), 'destinations' => $chosen],
+                    'nlu_used'                => true,
+                    'deterministic_answer'    => $detAnswer,
+                    'answer'                  => $detAnswer,
+                ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                exit;
+            }
+        }
+
+        if ($nluIntent === 'DESTINATION_QUERY' && $nluDest !== null) {
+            $like = '%' . $nluDest . '%';
+            $st = $conn->prepare("SELECT name, overview, timings, entry_fee, things_to_do, safety_tips FROM destinations WHERE is_active = 1 AND LOWER(name) LIKE LOWER(?) LIMIT 1");
+            if ($st) {
+                $st->bind_param('s', $like);
+                $st->execute();
+                $row = $st->get_result()->fetch_assoc();
+                $st->close();
+                if ($row) {
+                    echo json_encode([
+                        'success'                 => true,
+                        'intent'                  => 'DESTINATION_QUERY',
+                        'requires_gemma'          => false,
+                        'verified_info_available' => true,
+                        'topic'                   => (string)$row['name'],
+                        'verified_facts'          => $row,
+                        'nlu_used'                => true,
+                        'answer'                  => trim((string)($row['overview'] ?? '')),
+                        'deterministic_answer'    => trim((string)($row['overview'] ?? '')),
+                    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    exit;
+                }
+            }
+        }
+
+        if ($nluIntent === 'TRAVEL_TIP') {
+            $res = $conn->query("SELECT topic, answer FROM travel_tips LIMIT 30");
+            if ($res) {
+                $qWords = array_filter(preg_split('/\s+/', strtolower(preg_replace('/[^a-z0-9\s]/i', ' ', $question))) ?: [], fn($w) => strlen($w) >= 3);
+                $bestRow = null;
+                $bestScore = 0;
+                while ($row = $res->fetch_assoc()) {
+                    $hay = strtolower(($row['topic'] ?? '') . ' ' . ($row['answer'] ?? ''));
+                    $score = 0;
+                    foreach ($qWords as $w) {
+                        if (strpos($hay, $w) !== false) $score++;
+                    }
+                    if ($score > $bestScore) {
+                        $bestScore = $score;
+                        $bestRow = $row;
+                    }
+                }
+                if ($bestRow && $bestScore >= 1) {
+                    echo json_encode([
+                        'success'                 => true,
+                        'intent'                  => 'TRAVEL_TIP',
+                        'requires_gemma'          => false,
+                        'verified_info_available' => true,
+                        'topic'                   => (string)$bestRow['topic'],
+                        'verified_facts'          => ['topic' => $bestRow['topic'], 'answer' => $bestRow['answer']],
+                        'nlu_used'                => true,
+                        'answer'                  => (string)$bestRow['answer'],
+                        'deterministic_answer'    => (string)$bestRow['answer'],
+                    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    exit;
+                }
+            }
+        }
+
+        if ($nluIntent === 'TRANSPORT_ROUTE_SEARCH' && $nluDest !== null) {
+            $like = '%' . $nluDest . '%';
+            $st = $conn->prepare("SELECT id, name, latitude, longitude FROM destinations WHERE is_active = 1 AND LOWER(name) LIKE LOWER(?) LIMIT 1");
+            if ($st) {
+                $st->bind_param('s', $like);
+                $st->execute();
+                $row = $st->get_result()->fetch_assoc();
+                $st->close();
+                if ($row && $row['latitude'] !== null && $row['longitude'] !== null) {
+                    $dLat = (float)$row['latitude'];
+                    $dLon = (float)$row['longitude'];
+                    $dName = (string)$row['name'];
+                    $stopSql = "SELECT stop_id, stop_name,
+                                       ROUND(6371000 * ACOS(LEAST(1.0, GREATEST(-1.0, COS(RADIANS(?)) * COS(RADIANS(stop_lat)) * COS(RADIANS(stop_lon) - RADIANS(?)) + SIN(RADIANS(?)) * SIN(RADIANS(stop_lat)))))) AS dist_m
+                                FROM transport_stops
+                                WHERE stop_id LIKE ?
+                                ORDER BY dist_m ASC LIMIT 1";
+                    $busInfo = null;
+                    $metroInfo = null;
+                    foreach (['MTC-%' => 'bus', 'CMRL-%' => 'metro'] as $pat => $kind) {
+                        $sSt = $conn->prepare($stopSql);
+                        if ($sSt) {
+                            $sSt->bind_param('ddds', $dLat, $dLon, $dLat, $pat);
+                            $sSt->execute();
+                            $sRow = $sSt->get_result()->fetch_assoc();
+                            $sSt->close();
+                            if ($sRow) {
+                                if ($kind === 'bus') $busInfo = $sRow;
+                                else $metroInfo = $sRow;
+                            }
+                        }
+                    }
+                    $ansLines = ["Verified transport stops near {$dName}:"];
+                    if ($busInfo) $ansLines[] = "• Nearest MTC Bus Stop: {$busInfo['stop_name']} (~{$busInfo['dist_m']} m away)";
+                    if ($metroInfo) $ansLines[] = "• Nearest CMRL Metro: {$metroInfo['stop_name']} (~{$metroInfo['dist_m']} m away)";
+                    $ans = implode("\n", $ansLines);
+                    echo json_encode([
+                        'success'                 => true,
+                        'intent'                  => 'TRANSPORT_ROUTE_SEARCH',
+                        'requires_gemma'          => false,
+                        'verified_info_available' => true,
+                        'topic'                   => $dName,
+                        'verified_facts'          => ['destination' => $dName, 'nearest_bus' => $busInfo, 'nearest_metro' => $metroInfo],
+                        'nlu_used'                => true,
+                        'answer'                  => $ans,
+                        'deterministic_answer'    => $ans,
+                    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    exit;
+                }
+            }
+        }
+
+        if ($nluIntent === 'SMALL_TALK') {
+            $reply = "Vanakkam! I'm Semmozhi, your Chennai travel buddy. Ask me about places to visit, MTC bus or CMRL metro routes, or safety tips.";
+            echo json_encode([
+                'success'                 => true,
+                'intent'                  => 'SMALL_TALK',
+                'requires_gemma'          => false,
+                'verified_info_available' => true,
+                'topic'                   => 'Greeting',
+                'verified_facts'          => new stdClass(),
+                'nlu_used'                => true,
+                'answer'                  => $reply,
+                'deterministic_answer'    => $reply,
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+    }
 }
 
 // ==========================================================================

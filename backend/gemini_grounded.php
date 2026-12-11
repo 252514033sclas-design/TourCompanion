@@ -23,9 +23,6 @@ if (!defined('GEMINI_THINKING_LEVEL')) {
 if (!defined('GEMINI_TIMEOUT_SECONDS')) {
     define('GEMINI_TIMEOUT_SECONDS', 3.5);
 }
-if (!defined('GEMINI_API_KEY')) {
-    define('GEMINI_API_KEY', '');
-}
 
 /**
  * Calls Gemini 3.8 Flash with verified travel context and the user's question.
@@ -37,11 +34,8 @@ if (!defined('GEMINI_API_KEY')) {
  * @return string|null Natural answer on success, or null to trigger deterministic fallback
  */
 function call_gemini_grounded(string $question, string $topic, string $trustedFact): ?string {
-    $apiKey = defined('GEMINI_API_KEY') ? trim(GEMINI_API_KEY) : '';
-    if ($apiKey === '' || $apiKey === 'AIzaSyDemoKeyReplaceWithYourActualKey') {
-        // Missing or placeholder key: safely skip AI and fall back to trusted MySQL answer
-        return null;
-    }
+    // External cloud API key removed; local llama-server (local_ai.php) is used instead.
+    return null;
 
     $systemInstruction = "You are Semmozhi, a friendly and concise virtual travel companion for travelers in India.\n"
         . "You must answer ONLY using the verified travel information supplied by the application.\n\n"

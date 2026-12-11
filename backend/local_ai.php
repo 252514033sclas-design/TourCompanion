@@ -503,3 +503,85 @@ function call_local_gemma(
     error_log("[local_ai] Rejected output. Reason: {$finalReason}");
     return null;
 }
+
+/**
+ * Classifies an unmatched natural-language query into a strict intent + entity JSON
+ * using the local llama-server (127.0.0.1:8080). Used ONLY as a fallback when fast
+ * deterministic rules return UNKNOWN; never generates travel facts or bus numbers.
+ *
+ * @return array{intent:string, destination:?string, origin:?string}|null
+ */
+function classify_intent_with_local_llm(string $question): ?array {
+    $clean = trim($question);
+    if ($clean === '' || !is_local_ai_available()) {
+        return null;
+    }
+
+    $allowedIntents = [
+        'DESTINATION_DISCOVERY',
+        'DESTINATION_QUERY',
+        'NEARBY_ATTRACTIONS',
+        'TRANSPORT_ROUTE_SEARCH',
+        'TRAVEL_TIP',
+        'SMALL_TALK',
+        'UNKNOWN',
+    ];
+
+    $system = "You are an intent and entity classifier for Semmozhi, a Chennai travel assistant.\n"
+        . "Output ONLY a single valid JSON object with keys: \"intent\", \"destination\", \"origin\".\n"
+        . "Allowed intents: " . implode(', ', $allowedIntents) . ".\n"
+        . "Rules:\n"
+        . "- DESTINATION_DISCOVERY: user asks what places/spots to visit, explore, or enjoy in Chennai (holiday, 1 day, weekend, sightseeing).\n"
+        . "- DESTINATION_QUERY: user asks about a specific Chennai place (timings, entry fee, details). Put place name in \"destination\".\n"
+        . "- NEARBY_ATTRACTIONS: user asks what is near a place. Put place name in \"destination\".\n"
+        . "- TRANSPORT_ROUTE_SEARCH: user asks how to go/reach/bus/metro to a place. Put target in \"destination\" and starting point (if any) in \"origin\".\n"
+        . "- TRAVEL_TIP: general Chennai travel tips (water, weather, taxi, safety, SIM, etiquette).\n"
+        . "- SMALL_TALK: greetings, thanks, who are you.\n"
+        . "- UNKNOWN: anything outside Chennai travel or unclear.\n"
+        . "Use null when destination or origin is not mentioned. No markdown, no extra text.\n"
+        . "Examples:\n"
+        . "Query: weekend hangout spots in madras -> {\"intent\":\"DESTINATION_DISCOVERY\",\"destination\":null,\"origin\":null}\n"
+        . "Query: good morning buddy -> {\"intent\":\"SMALL_TALK\",\"destination\":null,\"origin\":null}\n"
+        . "Query: is tap water safe in chennai -> {\"intent\":\"TRAVEL_TIP\",\"destination\":null,\"origin\":null}";
+
+    $raw = execute_gemma_call($system, "Query: " . $clean, 96, 0.0, 5);
+    if (!is_string($raw) || trim($raw) === '') {
+        return null;
+    }
+
+    $jsonText = trim($raw);
+    $jsonText = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', $jsonText) ?? $jsonText;
+    if (preg_match('/\{[\s\S]*\}/', $jsonText, $m)) {
+        $jsonText = $m[0];
+    }
+
+    $decoded = json_decode($jsonText, true);
+    if (!is_array($decoded)) {
+        return null;
+    }
+
+    $intent = strtoupper(trim((string)($decoded['intent'] ?? '')));
+    if (!in_array($intent, $allowedIntents, true)) {
+        return null;
+    }
+
+    $dest = isset($decoded['destination']) && is_string($decoded['destination'])
+        ? trim($decoded['destination'])
+        : null;
+    if ($dest === null || $dest === '' || strcasecmp($dest, 'null') === 0) {
+        $dest = null;
+    }
+
+    $orig = isset($decoded['origin']) && is_string($decoded['origin'])
+        ? trim($decoded['origin'])
+        : null;
+    if ($orig === null || $orig === '' || strcasecmp($orig, 'null') === 0) {
+        $orig = null;
+    }
+
+    return [
+        'intent'      => $intent,
+        'destination' => $dest,
+        'origin'      => $orig,
+    ];
+}

@@ -402,7 +402,7 @@ try {
                           ON (xferA.stop_id = xferB.stop_id 
                               OR EXISTS (SELECT 1 FROM transport_transfers t WHERE t.from_stop_id = xferA.stop_id AND t.to_stop_id = xferB.stop_id)
                               OR (s_xferA.stop_name = (SELECT s_sub.stop_name FROM transport_stops s_sub WHERE s_sub.stop_id = xferB.stop_id)
-                                  AND s_xferA.stop_name IN ('ARIGNAR ANNA ALANDUR', 'PURATCHI THALAIVAR DR.M.G.RAMACHANDRAN CENTRAL METRO')))
+                                  AND s_xferA.stop_name IN ('ARIGNAR ANNA ALANDUR', 'PURATCHI THALAIVAR DR.M.G.RAMACHANDRAN CENTRAL METRO', 'VADAPALANI')))
                          AND xferB.route_id != xferA.route_id
 
                         JOIN transport_route_stops destB 
