@@ -66,13 +66,13 @@ class MtcVerificationAdapter implements SourceAdapterInterface {
         } catch (Throwable $e) {
             // Non-fatal if query_logs has no bus answers yet
         }
-        // 2. Supplement with core GTFS bus routes from transport_routes
+        // 2. Supplement with core GTFS bus routes from transport_routes (route_type = 3)
         $gtfsRes = $this->conn->query(
             "SELECT DISTINCT route_short_name, route_long_name
              FROM transport_routes
-             WHERE agency_id = 'MTC' AND route_short_name REGEXP '^[0-9]{2,3}[A-Z]?$'
+             WHERE route_type = 3 AND route_short_name REGEXP '^[0-9]{2,3}[A-Z]?$'
              ORDER BY LENGTH(route_short_name), route_short_name
-             LIMIT 10"
+             LIMIT 25"
         );
         $gtfsMap = [];
         if ($gtfsRes) {
@@ -89,9 +89,9 @@ class MtcVerificationAdapter implements SourceAdapterInterface {
         // Fetch GTFS descriptions for selected routes (matching exact or suffix variants like "101X CT7")
         $out = [];
         foreach ($selected as $sn) {
-            $base = self::normalizeRouteCode($sn);
+            $base = self::normalizeRouteCode((string)$sn);
             $likePrefix = $base . ' %';
-            $stmt = $this->conn->prepare("SELECT route_short_name, route_long_name FROM transport_routes WHERE agency_id = 'MTC' AND (route_short_name = ? OR route_short_name LIKE ?) LIMIT 5");
+            $stmt = $this->conn->prepare("SELECT route_short_name, route_long_name FROM transport_routes WHERE route_type = 3 AND (route_short_name = ? OR route_short_name LIKE ?) LIMIT 5");
             $stmt->bind_param('ss', $base, $likePrefix);
             $stmt->execute();
             $r = $stmt->get_result();
@@ -124,9 +124,12 @@ class MtcVerificationAdapter implements SourceAdapterInterface {
             throw new RuntimeException('No MTC routes selected for verification');
         }
 
-        // Fresh session cookie + CSRF token with strict TLS verification
+        // Fresh session cookie + CSRF token with strict TLS verification (project-specific MTC CA bundle)
         $cookieFile = tempnam(sys_get_temp_dir(), 'mtc_cookie_');
-        $caBundle = 'C:\\xampp\\php\\extras\\ssl\\cacert.pem';
+        $caBundle = __DIR__ . '/../certs/mtcbus-ca-bundle.pem';
+        if (!is_file($caBundle)) {
+            $caBundle = 'C:\\xampp\\php\\extras\\ssl\\cacert.pem';
+        }
         $ch = curl_init(self::ROUTEWISE_URL);
         $curlOpts = [
             CURLOPT_RETURNTRANSFER => true,

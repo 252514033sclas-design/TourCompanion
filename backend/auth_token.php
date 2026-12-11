@@ -10,7 +10,14 @@ function get_auth_token_secret(): string {
     if (is_string($env) && strlen($env) >= 16) {
         return $env;
     }
-    return hash('sha256', __DIR__ . '|TourCompanion_Semmozhi_Local_HMAC_Key_2026');
+    $secretsPath = __DIR__ . '/config_secrets.php';
+    if (is_file($secretsPath)) {
+        $secrets = require $secretsPath;
+        if (is_array($secrets) && !empty($secrets['AUTH_TOKEN_SECRET']) && $secrets['AUTH_TOKEN_SECRET'] !== 'REPLACE_WITH_64_CHAR_RANDOM_HEX_SECRET') {
+            return (string)$secrets['AUTH_TOKEN_SECRET'];
+        }
+    }
+    throw new RuntimeException('AUTH_TOKEN_SECRET is not configured in environment or backend/config_secrets.php');
 }
 
 function base64url_encode(string $data): string {

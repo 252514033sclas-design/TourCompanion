@@ -51,7 +51,7 @@ if ($source === 'all' || $source === 'wikivoyage') {
     $adapters[] = new WikivoyageTourismAdapter();
 }
 if ($source === 'all' || $source === 'mtc') {
-    $adapters[] = new MtcVerificationAdapter($conn, min($limit, 5));
+    $adapters[] = new MtcVerificationAdapter($conn, min($limit, 25));
 }
 
 if (empty($adapters)) {

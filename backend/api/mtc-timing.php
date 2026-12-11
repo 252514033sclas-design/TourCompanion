@@ -25,27 +25,55 @@ if ($route === '') {
     exit;
 }
 
-// Function to perform cURL request to MTC endpoints
-function fetchMtcEndpoint(string $endpoint, array $params): string {
-    $url = "https://mtcbus.tn.gov.in/Home/" . $endpoint . "?" . http_build_query($params);
+// Perform strict-TLS cURL request to MTC endpoints using session cookie & project MTC CA bundle
+function mtcHttpGet(string $url, string $cookieFile, bool $isAjax = false): string {
     $ch = curl_init($url);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 8);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
-    $caBundle = 'C:\\xampp\\php\\extras\\ssl\\cacert.pem';
-    if (is_file($caBundle)) {
-        curl_setopt($ch, CURLOPT_CAINFO, $caBundle);
+    $caBundle = __DIR__ . '/../certs/mtcbus-ca-bundle.pem';
+    if (!is_file($caBundle)) {
+        $caBundle = 'C:\\xampp\\php\\extras\\ssl\\cacert.pem';
     }
-    curl_setopt($ch, CURLOPT_HTTPHEADER, [
-        'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) TourCompanion/1.0',
-        'X-Requested-With: XMLHttpRequest',
-        'Referer: https://mtcbus.tn.gov.in/'
-    ]);
+    $headers = [
+        'User-Agent: TourCompanion-Chennai/1.0 (+local-student-project)',
+    ];
+    if ($isAjax) {
+        $headers[] = 'X-Requested-With: XMLHttpRequest';
+        $headers[] = 'Referer: https://mtcbus.tn.gov.in/Home/routewiseinfo';
+    }
+    $opts = [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_TIMEOUT => 10,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
+        CURLOPT_COOKIEJAR => $cookieFile,
+        CURLOPT_COOKIEFILE => $cookieFile,
+        CURLOPT_HTTPHEADER => $headers,
+    ];
+    if (is_file($caBundle)) {
+        $opts[CURLOPT_CAINFO] = $caBundle;
+    }
+    curl_setopt_array($ch, $opts);
     $res = curl_exec($ch);
+    $err = curl_error($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
-    return is_string($res) ? $res : '';
+    if (!is_string($res) || $code !== 200) {
+        throw new RuntimeException("MTC upstream error (HTTP {$code}" . ($err !== '' ? ": {$err}" : '') . ")");
+    }
+    return $res;
+}
+
+function fetchMtcSessionCsrf(string $cookieFile): string {
+    $html = mtcHttpGet('https://mtcbus.tn.gov.in/Home/routewiseinfo', $cookieFile, false);
+    if (preg_match('/name=["\']csrf_test_name["\']\s+value=["\']([^"\']+)["\']/i', $html, $m)) {
+        return $m[1];
+    }
+    throw new RuntimeException("Unable to extract fresh MTC CSRF token");
+}
+
+function fetchMtcEndpoint(string $endpoint, array $params, string $cookieFile = ''): string {
+    $url = "https://mtcbus.tn.gov.in/Home/" . $endpoint . "?" . http_build_query($params);
+    return mtcHttpGet($url, $cookieFile, true);
 }
 
 function parseMtcOptions(string $html): array {
@@ -86,8 +114,12 @@ function formatOriginDisplay(string $raw): string {
     return implode(' ', $formatted);
 }
 
+$cacheDir = __DIR__ . '/../scrapers/snapshots';
+$cacheFile = $cacheDir . '/mtc_timing_' . md5(strtolower($route . '|' . $from . '|' . $to)) . '.json';
+$cookieFile = tempnam(sys_get_temp_dir(), 'mtc_api_cookie_');
+
 try {
-    $csrfToken = "f377f0d9102f3ade66916c76e6769191";
+    $csrfToken = fetchMtcSessionCsrf($cookieFile);
 
     // 1. Get Origins from MTC
     $originHtml = fetchMtcEndpoint('getoriginbyroute', [
@@ -95,7 +127,7 @@ try {
         'selroute' => $route,
         'selfrom' => '',
         'selto' => ''
-    ]);
+    ], $cookieFile);
     $origins = parseMtcOptions($originHtml);
     if (empty($origins)) {
         echo json_encode([
@@ -144,7 +176,7 @@ try {
         'selroute' => $route,
         'selfrom' => $selectedOrigin,
         'selto' => ''
-    ]);
+    ], $cookieFile);
     $destinations = parseMtcOptions($destHtml);
     if (empty($destinations)) {
         echo json_encode([
@@ -179,8 +211,9 @@ try {
         'selroute' => $route,
         'selfrom' => $selectedOrigin,
         'selto' => $selectedDest
-    ]);
+    ], $cookieFile);
 
+    @unlink($cookieFile);
     $timings = parseMtcTimings($timingHtml);
 
     if (empty($timings)) {
@@ -191,19 +224,39 @@ try {
         exit;
     }
 
-    echo json_encode([
+    $payload = [
         "status" => "success",
         "route" => $route,
         "origin" => $selectedOrigin,
         "destination" => $selectedDest,
         "timings" => $timings,
+        "cached_at" => date('Y-m-d H:i:s'),
         "source" => "official_mtc_scheduled"
-    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    ];
+    if (is_dir($cacheDir) || @mkdir($cacheDir, 0775, true)) {
+        @file_put_contents($cacheFile, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
 } catch (Throwable $e) {
-    http_response_code(500);
-    echo json_encode([
-        "status" => "error",
-        "message" => "Failed to retrieve MTC route timing: " . $e->getMessage()
-    ], JSON_UNESCAPED_UNICODE);
+    @unlink($cookieFile);
+    $cached = null;
+    if (is_file($cacheFile)) {
+        $rawCache = file_get_contents($cacheFile);
+        $decoded = is_string($rawCache) ? json_decode($rawCache, true) : null;
+        if (is_array($decoded) && !empty($decoded['timings'])) {
+            $cached = $decoded;
+        }
+    }
+    if ($cached !== null) {
+        $cached['stale_fallback'] = true;
+        $cached['upstream_error'] = $e->getMessage();
+        echo json_encode($cached, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    } else {
+        http_response_code(503);
+        echo json_encode([
+            "status" => "error",
+            "message" => "MTC live timing service is currently unreachable: " . $e->getMessage()
+        ], JSON_UNESCAPED_UNICODE);
+    }
 }

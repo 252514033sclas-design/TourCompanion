@@ -570,6 +570,8 @@ class MainActivity : AppCompatActivity() {
         loadExploreDestinations()
     }
 
+    private val approvedSourceNames = mutableMapOf<Int, Pair<String, String>>()
+
     private fun loadExploreDestinations() {
         if (exploreDestinationsLoading) return
         exploreDestinationsLoading = true
@@ -580,6 +582,41 @@ class MainActivity : AppCompatActivity() {
         errorBox.visibility = View.GONE
 
         lifecycleScope.launch {
+            // Fetch approved-only Tamil/Hindi names from destination-sources.php
+            withContext(Dispatchers.IO) {
+                try {
+                    val client = OkHttpClient.Builder()
+                        .connectTimeout(5, TimeUnit.SECONDS)
+                        .readTimeout(6, TimeUnit.SECONDS)
+                        .build()
+                    val req = Request.Builder().url("${AppConfig.BASE_URL}destination-sources.php").get().build()
+                    val body = client.newCall(req).execute().use { resp -> if (resp.isSuccessful) resp.body?.string() else null }
+                    if (!body.isNullOrBlank()) {
+                        val root = JSONObject(body)
+                        val arr = root.optJSONArray("destination_checks")
+                        if (arr != null) {
+                            approvedSourceNames.clear()
+                            for (i in 0 until arr.length()) {
+                                val item = arr.optJSONObject(i) ?: continue
+                                if (item.optString("approval_status") != "approved") continue
+                                val did = item.optInt("destination_id", 0)
+                                val ta = item.optString("tamil_name").takeIf { it.isNotBlank() && it != "null" } ?: ""
+                                val hi = item.optString("hindi_name").takeIf { it.isNotBlank() && it != "null" } ?: ""
+                                val attr = item.optString("attribution", "Wikidata (CC0)")
+                                val combined = listOfNotNull(
+                                    if (ta.isNotBlank()) "TA: $ta" else null,
+                                    if (hi.isNotBlank()) "HI: $hi" else null
+                                ).joinToString(" • ")
+                                if (did > 0 && combined.isNotBlank()) {
+                                    approvedSourceNames[did] = Pair(combined, attr)
+                                }
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Approved source enrichment is optional
+                }
+            }
             val result = DestinationApiClient().getDestinations(city = "Chennai")
             exploreDestinationsLoading = false
 
@@ -703,8 +740,13 @@ class MainActivity : AppCompatActivity() {
             card.findViewById<TextView>(R.id.destCategoryBadge).text =
                 dest.category.ifBlank { "Destination" }
             card.findViewById<TextView>(R.id.destName).text = NameFormatter.clean(dest.name)
-            card.findViewById<TextView>(R.id.destOverview).text =
-                dest.overview.ifBlank { "Tap to view details, timings, and travel routes." }
+            val approvedNames = approvedSourceNames[dest.id]
+            val overviewText = dest.overview.ifBlank { "Tap to view details, timings, and travel routes." }
+            card.findViewById<TextView>(R.id.destOverview).text = if (approvedNames != null) {
+                "${approvedNames.first}\nSource: ${approvedNames.second}\n$overviewText"
+            } else {
+                overviewText
+            }
             card.setOnClickListener { showDestinationDialog(dest) }
             container.addView(card)
         }
@@ -879,7 +921,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun showDestinationDialog(dest: Destination) {
         val cleanName = NameFormatter.clean(dest.name)
+        val approvedNames = approvedSourceNames[dest.id]
         val details = buildString {
+            if (approvedNames != null) {
+                append("${approvedNames.first}\n(Source: ${approvedNames.second})\n\n")
+            }
             if (dest.category.isNotBlank()) append("Category: ${dest.category}\n\n")
             if (dest.overview.isNotBlank()) append("${dest.overview}\n\n")
             if (dest.timings.isNotBlank()) append("Timings: ${dest.timings}\n")
