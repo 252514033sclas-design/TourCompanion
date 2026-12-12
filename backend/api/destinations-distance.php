@@ -79,7 +79,7 @@ if ($q === '') {
 }
 
 // 2. Fetch all active destinations with verified coordinates
-$stmt = $conn->prepare("SELECT id, name, city, category, latitude, longitude, search_tags, overview, timings FROM destinations WHERE is_active = 1 AND latitude IS NOT NULL AND longitude IS NOT NULL");
+$stmt = $conn->prepare("SELECT id, name, city, category, latitude, longitude, search_tags, overview, timings FROM destinations WHERE is_active = 1 AND listing_status = 'active' AND latitude IS NOT NULL AND longitude IS NOT NULL");
 if (!$stmt) {
     http_response_code(500);
     echo json_encode(["status" => "error", "message" => "Database query preparation failed."], JSON_UNESCAPED_UNICODE);

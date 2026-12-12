@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/CandidateDiscovery.php';
+require_once __DIR__ . '/recompute_active_malls.php';
 
 $opts = getopt('', ['audit-and-prepare', 'import-decisions:', 'actor:']);
 $actor = trim((string)($opts['actor'] ?? 'cli_admin'));
@@ -480,7 +481,8 @@ if (isset($opts['import-decisions'])) {
         $aud->close();
     }
     fclose($fp);
-    echo "approved={$approved}\nrejected={$rejected}\nmerged_duplicate={$merged}\nskipped={$skipped}\n";
+    $recomputed = recompute_active_nearby_malls($conn, $now);
+    echo "approved={$approved}\nrejected={$rejected}\nmerged_duplicate={$merged}\nskipped={$skipped}\nactive_mall_links_recomputed={$recomputed}\n";
     exit(0);
 }
 

@@ -126,3 +126,10 @@ powershell -ExecutionPolicy Bypass -File backend\scrapers\setup_imd_scheduler.ps
 - **`verify_top_places.csv`** (`--export-top40` / `--import-verified`):
   Columns: `destination_id, name, category, area, verification_level, timings, entry_fee, source_url, verified_on` (`YYYY-MM-DD`).
   Validation enforces time formats, non-negative fees (`Free`, `₹50`, etc.), valid `http(s)://` URL, and `YYYY-MM-DD` date before setting `timings_status`/`entry_fee_status = 'verified'`.
+
+### Manual Place Additions (`manual_places.csv`)
+Copy [manual_places_template.csv](manual_places_template.csv) to `manual_places.csv`, fill rows, and run:
+```powershell
+& "C:\xampp\php\php.exe" backend\expansion\import_manual_places.php --csv=manual_places.csv
+```
+Imported rows are created as `verification_level='collected'`, `listing_status='hidden'`, `review_status='pending'`, `is_active=0`, with duplicate checks, aliases, and computed stops (with 5 km/2 km thresholds). Approve via `collected_review.csv` (`--import-decisions`).

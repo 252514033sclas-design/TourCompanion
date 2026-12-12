@@ -4,6 +4,7 @@ declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../helpers/StopNameFormatter.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     http_response_code(405);
@@ -44,9 +45,14 @@ try {
         }
     }
 
-    // Load computed nearby malls map (optional table)
+    // Load computed nearby malls map (strictly active/approved malls only)
     $mallsMap = [];
-    $mRes = $conn->query("SELECT destination_id, mall_destination_id, mall_name, distance_km, rank_order FROM destination_nearby_malls ORDER BY destination_id, rank_order");
+    $mRes = $conn->query(
+        "SELECT m.destination_id, m.mall_destination_id, m.mall_name, m.distance_km, m.rank_order
+         FROM destination_nearby_malls m
+         JOIN destinations dm ON dm.id = m.mall_destination_id AND dm.is_active = 1 AND dm.listing_status = 'active'
+         ORDER BY m.destination_id, m.rank_order"
+    );
     if ($mRes) {
         while ($mr = $mRes->fetch_assoc()) {
             $did = (int)$mr['destination_id'];
@@ -206,8 +212,8 @@ function formatDestinationRows(mysqli_result $result, array $mallsMap): array {
             "timings" => $row['timings'],
             "entry_fee" => $row['entry_fee'],
             "how_to_reach" => $row['how_to_reach'],
-            "nearest_metro" => $row['nearest_metro'] ?? null,
-            "nearest_bus_stop" => $row['nearest_bus_stop'] ?? null,
+            "nearest_metro" => $row['nearest_metro'] !== null ? StopNameFormatter::clean((string)$row['nearest_metro']) : null,
+            "nearest_bus_stop" => $row['nearest_bus_stop'] !== null ? StopNameFormatter::clean((string)$row['nearest_bus_stop']) : null,
             "best_time_to_visit" => $row['best_time_to_visit'],
             "things_to_do" => $row['things_to_do'],
             "safety_tips" => $row['safety_tips'],

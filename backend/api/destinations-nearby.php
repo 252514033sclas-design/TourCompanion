@@ -46,7 +46,7 @@ function resolveDestinationLandmark(string $query, mysqli $conn): ?array {
         $res = $conn->query("SELECT a.id, a.destination_id, d.name AS destination_name, a.alias, a.language
                              FROM destination_aliases a
                              JOIN destinations d ON a.destination_id = d.id
-                             WHERE d.is_active = 1
+                             WHERE d.is_active = 1 AND d.listing_status = 'active'
                              ORDER BY CHAR_LENGTH(a.alias) DESC, a.id ASC");
         $aliases = [];
         if ($res) {
@@ -57,7 +57,7 @@ function resolveDestinationLandmark(string $query, mysqli $conn): ?array {
 
         $match = resolveAliasMatch($normQuery, $aliases, $conn);
         if ($match !== null && isset($match['destination_id'])) {
-            $stmt = $conn->prepare("SELECT id, name, city, category, latitude, longitude, overview, timings, entry_fee FROM destinations WHERE id = ? AND is_active = 1");
+            $stmt = $conn->prepare("SELECT id, name, city, category, latitude, longitude, overview, timings, entry_fee FROM destinations WHERE id = ? AND is_active = 1 AND listing_status = 'active'");
             $stmt->bind_param("i", $match['destination_id']);
             $stmt->execute();
             $dest = $stmt->get_result()->fetch_assoc();
@@ -69,7 +69,7 @@ function resolveDestinationLandmark(string $query, mysqli $conn): ?array {
     }
 
     // 2. Direct name match or LIKE match in destinations
-    $stmtLike = $conn->prepare("SELECT id, name, city, category, latitude, longitude, overview, timings, entry_fee FROM destinations WHERE is_active = 1 AND (LOWER(name) = LOWER(?) OR LOWER(name) LIKE CONCAT('%', LOWER(?), '%') OR LOWER(search_tags) LIKE CONCAT('%', LOWER(?), '%')) ORDER BY (LOWER(name) = LOWER(?)) DESC, CHAR_LENGTH(name) ASC LIMIT 1");
+    $stmtLike = $conn->prepare("SELECT id, name, city, category, latitude, longitude, overview, timings, entry_fee FROM destinations WHERE is_active = 1 AND listing_status = 'active' AND (LOWER(name) = LOWER(?) OR LOWER(name) LIKE CONCAT('%', LOWER(?), '%') OR LOWER(search_tags) LIKE CONCAT('%', LOWER(?), '%')) ORDER BY (LOWER(name) = LOWER(?)) DESC, CHAR_LENGTH(name) ASC LIMIT 1");
     $stmtLike->bind_param("ssss", $normQuery, $normQuery, $normQuery, $normQuery);
     $stmtLike->execute();
     $dest = $stmtLike->get_result()->fetch_assoc();
@@ -152,7 +152,7 @@ $originLon = null;
 if ($isLandmarkRequested) {
     $originDest = null;
     if ($originDestId !== null) {
-        $stmt = $conn->prepare("SELECT id, name, city, category, latitude, longitude, overview, timings, entry_fee FROM destinations WHERE id = ? AND is_active = 1");
+        $stmt = $conn->prepare("SELECT id, name, city, category, latitude, longitude, overview, timings, entry_fee FROM destinations WHERE id = ? AND is_active = 1 AND listing_status = 'active'");
         $stmt->bind_param("i", $originDestId);
         $stmt->execute();
         $originDest = $stmt->get_result()->fetch_assoc();
@@ -256,7 +256,7 @@ if ($originDestId !== null) {
 }
 
 if ($categoryParam !== '') {
-    $stmtCat = $conn->prepare("SELECT 1 FROM destinations WHERE is_active = 1 AND LOWER(category) = LOWER(?) LIMIT 1");
+    $stmtCat = $conn->prepare("SELECT 1 FROM destinations WHERE is_active = 1 AND listing_status = 'active' AND LOWER(category) = LOWER(?) LIMIT 1");
     $stmtCat->bind_param("s", $categoryParam);
     $stmtCat->execute();
     $catExactExists = $stmtCat->get_result()->num_rows > 0;

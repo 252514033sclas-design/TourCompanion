@@ -53,7 +53,7 @@ function getDestinationTransportStops(
     // 1. Fetch destination details
     $stmt = $conn->prepare("SELECT id, name, category, city, latitude, longitude, nearest_bus_stop, nearest_metro 
                             FROM destinations 
-                            WHERE id = ? AND is_active = 1");
+                            WHERE id = ? AND is_active = 1 AND listing_status = 'active'");
     if (!$stmt) {
         return null;
     }
@@ -245,7 +245,7 @@ try {
             $sqlAliases = "SELECT a.id, a.destination_id, d.name AS destination_name, a.alias, a.language
                            FROM destination_aliases a
                            JOIN destinations d ON a.destination_id = d.id
-                           WHERE d.is_active = 1
+                           WHERE d.is_active = 1 AND d.listing_status = 'active'
                            ORDER BY CHAR_LENGTH(a.alias) DESC, a.id ASC";
             $resAliases = $conn->query($sqlAliases);
             $aliasList = [];
@@ -266,7 +266,7 @@ try {
                 $destinationId = (int)$aliasMatch['destination_id'];
             } else {
                 // Direct destination name match
-                $stmtName = $conn->prepare("SELECT id FROM destinations WHERE LOWER(name) = LOWER(?) AND is_active = 1 LIMIT 1");
+                $stmtName = $conn->prepare("SELECT id FROM destinations WHERE LOWER(name) = LOWER(?) AND is_active = 1 AND listing_status = 'active' LIMIT 1");
                 if ($stmtName) {
                     $stmtName->bind_param("s", $qParam);
                     $stmtName->execute();

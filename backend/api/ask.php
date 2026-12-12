@@ -187,7 +187,7 @@ $matchedDestId = null;
 $aliasSql = "SELECT a.destination_id, d.name AS destination_name, a.alias, a.language
              FROM destination_aliases a
              JOIN destinations d ON a.destination_id = d.id
-             WHERE d.is_active = 1
+             WHERE d.is_active = 1 AND d.listing_status = 'active'
              ORDER BY CHAR_LENGTH(a.alias) DESC";
 $aliasRes = $conn->query($aliasSql);
 if ($aliasRes) {
@@ -250,7 +250,7 @@ if ($matchedDestId === null && !empty($conversationHistory)) {
 }
 
 if ($matchedDestId !== null) {
-    $stmt = $conn->prepare("SELECT id, name, city, category, overview, timings, entry_fee, how_to_reach, best_time_to_visit, safety_tips, things_to_do FROM destinations WHERE id = ? AND is_active = 1");
+    $stmt = $conn->prepare("SELECT id, name, city, category, overview, timings, entry_fee, how_to_reach, best_time_to_visit, safety_tips, things_to_do FROM destinations WHERE id = ? AND is_active = 1 AND listing_status = 'active'");
     if ($stmt) {
         $stmt->bind_param("i", $matchedDestId);
         $stmt->execute();

@@ -32,7 +32,7 @@ if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) 
         $sql = "SELECT a.id, a.destination_id, d.name AS destination_name, a.alias, a.language
                 FROM destination_aliases a
                 JOIN destinations d ON a.destination_id = d.id
-                WHERE d.is_active = 1
+                WHERE d.is_active = 1 AND d.listing_status = 'active'
                 ORDER BY CHAR_LENGTH(a.alias) DESC, a.id ASC";
 
         $result = $conn->query($sql);
@@ -218,7 +218,7 @@ function resolveAliasMatch(string $rawQuery, array $aliases, mysqli $conn): ?arr
     }
 
     // 3. Fallback: Check canonical destination names from destinations table
-    $canonicalRes = $conn->query("SELECT id, name FROM destinations WHERE is_active = 1 ORDER BY CHAR_LENGTH(name) DESC");
+    $canonicalRes = $conn->query("SELECT id, name FROM destinations WHERE is_active = 1 AND listing_status = 'active' ORDER BY CHAR_LENGTH(name) DESC");
     if ($canonicalRes) {
         while ($d = $canonicalRes->fetch_assoc()) {
             $normName = trim(safeNormalizeUnicode($d['name']));

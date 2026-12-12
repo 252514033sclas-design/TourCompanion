@@ -8,6 +8,7 @@ header('Content-Type: application/json; charset=utf-8');
 // ---------------------------------------------------------------------
 require_once __DIR__ . '/../config.php';          // $conn defined here
 require_once __DIR__ . '/../auth_token.php';      // authenticate_user_from_token()
+require_once __DIR__ . '/../helpers/StopNameFormatter.php';
 require_once __DIR__ . '/destination-aliases.php'; // resolveAliasMatch()
 
 // Load existing Gemma synthesis helper (defines call_local_gemma, validators, etc.)
@@ -388,7 +389,7 @@ if ($hasRouteSearch) {
     $aliasSql = "SELECT a.destination_id, d.name AS destination_name, a.alias, a.language
                  FROM destination_aliases a
                  JOIN destinations d ON a.destination_id = d.id
-                 WHERE d.is_active = 1
+                 WHERE d.is_active = 1 AND d.listing_status = 'active'
                  ORDER BY CHAR_LENGTH(a.alias) DESC";
     $aliasRes  = $conn->query($aliasSql);
     $dbAliases = [];
@@ -692,7 +693,7 @@ if (!isset($aliasMatch)) {
     $aliasSql = "SELECT a.destination_id, d.name AS destination_name, a.alias, a.language
                  FROM destination_aliases a
                  JOIN destinations d ON a.destination_id = d.id
-                 WHERE d.is_active = 1
+                 WHERE d.is_active = 1 AND d.listing_status = 'active'
                  ORDER BY CHAR_LENGTH(a.alias) DESC";
     $aliasRes  = $conn->query($aliasSql);
     $dbAliases = [];
@@ -731,7 +732,7 @@ if (!$hasProximity && !$hasUnsupportedPlanning && $aliasMatch === null) {
 if ($isShoppingDiscovery) {
     $stmt = $conn->prepare("SELECT id, name, category, area, overview 
                             FROM destinations 
-                            WHERE is_active = 1 AND city = 'Chennai' AND category = 'Shopping Mall' 
+                            WHERE is_active = 1 AND listing_status = 'active' AND city = 'Chennai' AND category = 'Shopping Mall' 
                             ORDER BY id ASC LIMIT 5");
     $chosenDestinations = [];
     if ($stmt) {
@@ -827,7 +828,7 @@ if ($hasTransportFollowUpCue && $hasMentionedRefCue && is_array($history) && !em
         $allActive = [];
         $res = $conn->query("SELECT id, name, category, area, how_to_reach
                              FROM destinations
-                             WHERE is_active = 1 AND city = 'Chennai'");
+                             WHERE is_active = 1 AND listing_status = 'active' AND city = 'Chennai'");
         while ($res && $row = $res->fetch_assoc()) {
             $allActive[] = $row;
         }
@@ -1132,7 +1133,7 @@ if ($layoverHours !== null && $layoverHours > 0 && $hasItineraryCue) {
     $destRows = [];
     $res = $conn->query("SELECT id, name, category, area, overview, timings, entry_fee, latitude, longitude
                          FROM destinations
-                         WHERE is_active = 1 AND city = 'Chennai'
+                         WHERE is_active = 1 AND listing_status = 'active' AND city = 'Chennai'
                            AND latitude IS NOT NULL AND longitude IS NOT NULL");
     while ($res && $row = $res->fetch_assoc()) {
         $lat = (float)$row['latitude'];
@@ -1268,7 +1269,7 @@ if ($hasTransportFollowUpCue && $hasMentionedRefCue && is_array($history) && !em
         $allActive = [];
         $res = $conn->query("SELECT id, name, category, area, how_to_reach
                              FROM destinations
-                             WHERE is_active = 1 AND city = 'Chennai'");
+                             WHERE is_active = 1 AND listing_status = 'active' AND city = 'Chennai'");
         while ($res && $row = $res->fetch_assoc()) {
             $allActive[] = $row;
         }
@@ -1398,7 +1399,7 @@ if ($isDiscovery) {
         $excludeClause = !empty($usedIds) ? " AND id NOT IN (" . implode(',', $usedIds) . ")" : "";
         $stmt = $conn->prepare("SELECT id, name, category, area, overview 
                                 FROM destinations 
-                                WHERE is_active = 1 AND city = 'Chennai' AND ($cond)$excludeClause 
+                                WHERE is_active = 1 AND listing_status = 'active' AND city = 'Chennai' AND ($cond)$excludeClause 
                                 ORDER BY id ASC LIMIT 1");
         if ($stmt) {
             $stmt->execute();
@@ -1509,7 +1510,7 @@ if ($hasNearbyAttractions) {
 
     $st = $conn->prepare("SELECT id, name, city, category, latitude, longitude, overview, timings, entry_fee
                            FROM destinations
-                           WHERE is_active = 1 AND latitude IS NOT NULL AND longitude IS NOT NULL");
+                           WHERE is_active = 1 AND listing_status = 'active' AND latitude IS NOT NULL AND longitude IS NOT NULL");
     $nearbyList = [];
     if ($st) {
         $st->execute();
@@ -1588,7 +1589,7 @@ if ($hasDistance) {
     $aliasSql  = "SELECT a.destination_id, d.name AS destination_name, a.alias, a.language
                   FROM destination_aliases a
                   JOIN destinations d ON a.destination_id = d.id
-                  WHERE d.is_active = 1
+                  WHERE d.is_active = 1 AND d.listing_status = 'active'
                   ORDER BY CHAR_LENGTH(a.alias) DESC";
     $aliasRes  = $conn->query($aliasSql);
     $dbAliases = [];
@@ -1598,7 +1599,7 @@ if ($hasDistance) {
     $matchedDestId = $aliasMatch ? $aliasMatch['destination_id'] : null;
 
     if ($matchedDestId !== null) {
-        $st = $conn->prepare("SELECT name, latitude, longitude FROM destinations WHERE id = ? AND is_active = 1");
+        $st = $conn->prepare("SELECT name, latitude, longitude FROM destinations WHERE id = ? AND is_active = 1 AND listing_status = 'active'");
         $st->bind_param('i', $matchedDestId);
         $st->execute();
         $row = $st->get_result()->fetch_assoc();
@@ -1669,7 +1670,7 @@ $matchedName   = null;
 $aliasSql  = "SELECT a.destination_id, d.name AS destination_name, a.alias, a.language
               FROM destination_aliases a
               JOIN destinations d ON a.destination_id = d.id
-              WHERE d.is_active = 1
+              WHERE d.is_active = 1 AND d.listing_status = 'active'
               ORDER BY CHAR_LENGTH(a.alias) DESC";
 $aliasRes  = $conn->query($aliasSql);
 $dbAliases = [];
@@ -1709,7 +1710,7 @@ if ($matchedDestId !== null) {
 
     // Load computed nearby malls (straight-line km)
     $nearbyMalls = [];
-    $mSt = $conn->prepare("SELECT mall_name, distance_km FROM destination_nearby_malls WHERE destination_id = ? ORDER BY rank_order ASC LIMIT 3");
+    $mSt = $conn->prepare("SELECT m.mall_name, m.distance_km FROM destination_nearby_malls m JOIN destinations dm ON dm.id = m.mall_destination_id AND dm.is_active = 1 AND dm.listing_status = 'active' WHERE m.destination_id = ? ORDER BY m.rank_order ASC LIMIT 3");
     if ($mSt) {
         $mSt->bind_param('i', $matchedDestId);
         if ($mSt->execute()) {
@@ -1735,10 +1736,10 @@ if ($matchedDestId !== null) {
             $lines[] = (string)$row['overview'];
         }
         if (!empty($row['nearest_metro'])) {
-            $lines[] = "• Nearest Metro: {$row['nearest_metro']}";
+            $lines[] = "• Nearest Metro: " . StopNameFormatter::clean((string)$row['nearest_metro']);
         }
         if (!empty($row['nearest_bus_stop'])) {
-            $lines[] = "• Nearest MTC Bus Stop: {$row['nearest_bus_stop']}";
+            $lines[] = "• Nearest MTC Bus Stop: " . StopNameFormatter::clean((string)$row['nearest_bus_stop']);
         }
         if (!empty($nearbyMalls)) {
             $mList = array_map(static fn($m) => sprintf('%s (~%.2f km straight-line)', $m['name'], $m['distance_km']), $nearbyMalls);
@@ -1888,7 +1889,7 @@ if (function_exists('classify_intent_with_local_llm') && function_exists('is_loc
         $nluDest   = $nlu['destination'];
 
         if ($nluIntent === 'DESTINATION_DISCOVERY') {
-            $res = $conn->query("SELECT id, name, category, area, overview FROM destinations WHERE is_active = 1 AND city = 'Chennai' ORDER BY id ASC LIMIT 5");
+            $res = $conn->query("SELECT id, name, category, area, overview FROM destinations WHERE is_active = 1 AND listing_status = 'active' AND city = 'Chennai' ORDER BY id ASC LIMIT 5");
             $chosen = [];
             if ($res) {
                 while ($row = $res->fetch_assoc()) {
@@ -1924,7 +1925,7 @@ if (function_exists('classify_intent_with_local_llm') && function_exists('is_loc
 
         if ($nluIntent === 'DESTINATION_QUERY' && $nluDest !== null) {
             $like = '%' . $nluDest . '%';
-            $st = $conn->prepare("SELECT name, overview, timings, entry_fee, things_to_do, safety_tips FROM destinations WHERE is_active = 1 AND LOWER(name) LIKE LOWER(?) LIMIT 1");
+            $st = $conn->prepare("SELECT name, overview, timings, entry_fee, things_to_do, safety_tips FROM destinations WHERE is_active = 1 AND listing_status = 'active' AND LOWER(name) LIKE LOWER(?) LIMIT 1");
             if ($st) {
                 $st->bind_param('s', $like);
                 $st->execute();
@@ -1983,7 +1984,7 @@ if (function_exists('classify_intent_with_local_llm') && function_exists('is_loc
 
         if ($nluIntent === 'TRANSPORT_ROUTE_SEARCH' && $nluDest !== null) {
             $like = '%' . $nluDest . '%';
-            $st = $conn->prepare("SELECT id, name, latitude, longitude FROM destinations WHERE is_active = 1 AND LOWER(name) LIKE LOWER(?) LIMIT 1");
+            $st = $conn->prepare("SELECT id, name, latitude, longitude FROM destinations WHERE is_active = 1 AND listing_status = 'active' AND LOWER(name) LIKE LOWER(?) LIMIT 1");
             if ($st) {
                 $st->bind_param('s', $like);
                 $st->execute();
@@ -2052,32 +2053,75 @@ if (function_exists('classify_intent_with_local_llm') && function_exists('is_loc
 }
 
 // ==========================================================================
-// 7️⃣a  UNKNOWN PLACE CHECK (never fall through to generic travel tip)
+// 7️⃣a  UNKNOWN PLACE CHECK (EN/TA/HI, ignore generic words, never fall through to travel tip)
 // ==========================================================================
+$isTamilQuery = preg_match('/[\x{0B80}-\x{0BFF}]/u', $question) === 1;
+$isHindiQuery = preg_match('/[\x{0900}-\x{097F}]/u', $question) === 1;
+$unknownPlaceAsked = null;
 if (preg_match('/^(?:tell me about|about|where is|timings?(?: for| of)?|entry fee(?: for| of)?|info(?:rmation)? (?:on|about))\s+(.+?)[?.!]*$/i', $cleanQ, $pm)) {
-    $askedPlace = trim($pm[1]);
+    $unknownPlaceAsked = trim($pm[1]);
+} elseif ($isTamilQuery && preg_match('/(?:பற்றி|எங்கே|நேரம்|கட்டணம்)/u', $question)) {
+    $unknownPlaceAsked = trim(preg_replace('/(?:பற்றி|எங்கே|சொல்லுங்கள்|சொல்லு|உள்ளது|நேரம்|கட்டணம்|\?|!)/u', ' ', $question) ?? $question);
+} elseif ($isHindiQuery && preg_match('/(?:बारे|कहाँ|कहां|समय|शुल्क)/u', $question)) {
+    $unknownPlaceAsked = trim(preg_replace('/(?:के बारे में|बारे में|बताइए|बताओ|कहाँ|कहां|है|समय|शुल्क|\?|!)/u', ' ', $question) ?? $question);
+}
+
+if ($unknownPlaceAsked !== null && $unknownPlaceAsked !== '') {
+    $stopWords = ['museum', 'chennai', 'temple', 'kovil', 'koil', 'park', 'beach', 'mall', 'church', 'mosque', 'masjid', 'memorial', 'fort', 'market', 'heritage', 'national', 'india', 'tamil', 'nadu', 'place', 'street', 'road', 'garden', 'city', 'the', 'and', 'of', 'in'];
+    $stripGeneric = static function (string $s) use ($stopWords): string {
+        $tokens = preg_split('/[^a-z0-9]+/u', mb_strtolower(trim($s), 'UTF-8')) ?: [];
+        $kept = array_values(array_filter($tokens, static fn($t) => strlen($t) >= 3 && !in_array($t, $stopWords, true)));
+        return implode(' ', $kept);
+    };
+
+    $askedCore = $stripGeneric($unknownPlaceAsked);
+    $askedTokens = $askedCore !== '' ? explode(' ', $askedCore) : [];
     $suggestions = [];
-    $allActiveRes = $conn->query("SELECT name FROM destinations WHERE is_active = 1 AND listing_status = 'active'");
-    if ($allActiveRes && $askedPlace !== '') {
-        $askedLower = mb_strtolower($askedPlace, 'UTF-8');
-        $scored = [];
-        while ($ar = $allActiveRes->fetch_assoc()) {
-            $nm = (string)$ar['name'];
-            $nmLower = mb_strtolower($nm, 'UTF-8');
-            similar_text($askedLower, $nmLower, $pct);
-            if ($pct >= 35.0 || strpos($nmLower, $askedLower) !== false) {
-                $scored[] = ['name' => $nm, 'pct' => $pct];
+
+    if ($askedCore !== '' || $isTamilQuery || $isHindiQuery) {
+        $allActiveRes = $conn->query("SELECT name, name_ta, name_hi FROM destinations WHERE is_active = 1 AND listing_status = 'active'");
+        if ($allActiveRes) {
+            $scored = [];
+            while ($ar = $allActiveRes->fetch_assoc()) {
+                $nm = (string)$ar['name'];
+                $nmCore = $stripGeneric($nm);
+                $pct = 0.0;
+                $sharedDistinctive = [];
+                if ($askedCore !== '' && $nmCore !== '') {
+                    similar_text($askedCore, $nmCore, $pct);
+                    $sharedDistinctive = array_intersect($askedTokens, explode(' ', $nmCore));
+                }
+                $taHit = $isTamilQuery && !empty($ar['name_ta']) && mb_stripos((string)$ar['name_ta'], $unknownPlaceAsked) !== false;
+                $hiHit = $isHindiQuery && !empty($ar['name_hi']) && mb_stripos((string)$ar['name_hi'], $unknownPlaceAsked) !== false;
+                if ($pct >= 55.0 || (!empty($sharedDistinctive) && max(array_map('strlen', $sharedDistinctive)) >= 5) || $taHit || $hiHit) {
+                    $rank = max($pct, $taHit || $hiHit ? 85.0 : 0.0, count($sharedDistinctive) * 35.0);
+                    $scored[] = ['name' => $nm, 'score' => $rank];
+                }
+            }
+            usort($scored, static fn($a, $b) => $b['score'] <=> $a['score']);
+            foreach (array_slice($scored, 0, 3) as $sc) {
+                $suggestions[] = $sc['name'];
             }
         }
-        usort($scored, static fn($a, $b) => $b['pct'] <=> $a['pct']);
-        foreach (array_slice($scored, 0, 3) as $sc) {
-            $suggestions[] = $sc['name'];
+    }
+
+    if ($isTamilQuery) {
+        $msg = "இந்த இடம் இன்னும் எங்கள் தரவுகளில் இல்லை.";
+        if (!empty($suggestions)) {
+            $msg .= " அருகிலுள்ள பொருத்தங்கள்: " . implode(', ', $suggestions) . ".";
+        }
+    } elseif ($isHindiQuery) {
+        $msg = "यह स्थान अभी हमारे डेटा में उपलब्ध नहीं है।";
+        if (!empty($suggestions)) {
+            $msg .= " सबसे नज़दीकी विकल्प: " . implode(', ', $suggestions) . "।";
+        }
+    } else {
+        $msg = "I don't have that place in my data yet.";
+        if (!empty($suggestions)) {
+            $msg .= " Closest matches in our verified data: " . implode(', ', $suggestions) . ".";
         }
     }
-    $msg = "I don't have that place in my data yet.";
-    if (!empty($suggestions)) {
-        $msg .= " Closest matches in our verified data: " . implode(', ', $suggestions) . ".";
-    }
+
     echo json_encode([
         'success'                 => true,
         'intent'                  => 'UNKNOWN_PLACE',
