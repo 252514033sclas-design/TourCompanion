@@ -66,7 +66,7 @@ function qs_evaluate(array $row, array $resp): array {
         case 'D01': case 'D02': case 'D03': case 'D04': case 'D05': case 'D06':
         case 'D07': case 'D08': case 'D09': case 'D10': case 'D13': case 'D14':
         case 'D18': case 'D19': case 'E04': case 'E11': case 'E12': case 'E14':
-        case 'E15': case 'L02': case 'L04': case 'L05': case 'L08':
+        case 'E15': case 'L02': case 'L04': case 'L08':
             return $intent === 'DESTINATION_QUERY'
                 ? ['PASS', 'intent=DESTINATION_QUERY']
                 : ['FAIL', "expected DESTINATION_QUERY got {$intent}"];
@@ -93,7 +93,7 @@ function qs_evaluate(array $row, array $resp): array {
                 : ['FAIL', "expected NEARBY_PLACES got {$intent}"];
 
         case 'R01': case 'R02': case 'R04': case 'R05': case 'R06': case 'R08':
-        case 'R10': case 'R11': case 'R17': case 'R18': case 'L01': case 'L07':
+        case 'R10': case 'R11': case 'R17': case 'R18': case 'L01': case 'L05': case 'L07':
             return $intent === 'TRANSPORT_ROUTE_SEARCH'
                 ? ['PASS', 'intent=TRANSPORT_ROUTE_SEARCH']
                 : ['FAIL', "expected TRANSPORT_ROUTE_SEARCH got {$intent}"];
