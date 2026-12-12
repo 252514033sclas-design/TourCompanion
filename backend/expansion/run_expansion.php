@@ -486,11 +486,16 @@ if (isset($opts['import-verified'])) {
         $up = $conn->prepare(
             "UPDATE destinations
              SET timings = ?, entry_fee = ?, timings_status = 'verified', entry_fee_status = 'verified', source_url = ?, verified_on = ?
-             WHERE id = ? AND is_active = 1"
+             WHERE id = ?"
         );
         $up->bind_param('ssssi', $timings, $fee, $src, $verOn, $destId);
         $up->execute();
+        $updated = $up->affected_rows;
         $up->close();
+        if ($updated <= 0) {
+            echo "SKIPPED #{$destId}: destination not found or unchanged\n";
+            continue;
+        }
 
         $details = json_encode(['timings' => $timings, 'entry_fee' => $fee, 'verified_on' => $verOn], JSON_UNESCAPED_UNICODE);
         $aud = $conn->prepare("INSERT INTO destination_expansion_audit (qid, destination_id, action, actor, source_url, details_json, created_at) VALUES (NULL, ?, 'verified_top_place', ?, ?, ?, ?)");

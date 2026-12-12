@@ -118,3 +118,11 @@ powershell -ExecutionPolicy Bypass -File backend\scrapers\setup_imd_scheduler.ps
 - Existing 56 verified rows are untouched; new `collected` places keep `timings_status='not_verified'` and `entry_fee_status='not_verified'` until confirmed via `verify_top_places.csv`.
 - OpenStreetMap bulk import was intentionally NOT used because ODbL share-alike terms have not been cleared for merging into the CC0/curated database.
 - CLI: `php backend/expansion/run_expansion.php --discover|--promote-csv=PATH|--compute-fields|--export-top40|--import-verified=PATH`.
+
+### Human Review Gate & Verification CSV Formats
+- **`collected_review.csv`** (`backend/expansion/review_gate_tools.php --audit-and-prepare`):
+  Columns: `id, name, name_ta, name_hi, category, area, latitude, longitude, nearest_metro, nearest_bus_stop, nearby_malls, review_status, suspected_duplicate_of, duplicate_reason, decision` (`approve`, `reject`, or `duplicate`).
+  Import decisions: `php backend/expansion/review_gate_tools.php --import-decisions=collected_review.csv`.
+- **`verify_top_places.csv`** (`--export-top40` / `--import-verified`):
+  Columns: `destination_id, name, category, area, verification_level, timings, entry_fee, source_url, verified_on` (`YYYY-MM-DD`).
+  Validation enforces time formats, non-negative fees (`Free`, `₹50`, etc.), valid `http(s)://` URL, and `YYYY-MM-DD` date before setting `timings_status`/`entry_fee_status = 'verified'`.

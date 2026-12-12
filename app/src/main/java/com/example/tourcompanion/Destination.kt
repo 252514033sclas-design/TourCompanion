@@ -16,6 +16,14 @@ data class Destination(
     val nearbyAttractions: String,
     val isActive: Int,
     val latitude: Double? = null,
-    val longitude: Double? = null
+    val longitude: Double? = null,
+    val verificationLevel: String = "verified",
+    val timingsStatus: String = "verified",
+    val entryFeeStatus: String = "verified",
+    val nameTa: String = "",
+    val nameHi: String = "",
+    val area: String = "",
+    val nearestMetro: String = "",
+    val nearestBusStop: String = ""
 )
 

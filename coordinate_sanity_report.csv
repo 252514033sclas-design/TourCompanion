@@ -1,0 +1,100 @@
+id,name,category,latitude,longitude,metro_dist_m,bus_dist_m,nearest_mall_km,in_bounds,centroid_flag,osm_check_url
+59,"Arignar Anna Zoological Park","Zoo & Wildlife",12.885,80.0953,12992,1296,15.14,yes,ok,https://www.openstreetmap.org/?mlat=12.885000&mlon=80.095300#map=17/12.885000/80.095300
+60,"ISKCON Temple Chennai",Temple,12.9061111,80.2416667,10954,1068,7.78,yes,ok,https://www.openstreetmap.org/?mlat=12.906111&mlon=80.241667#map=17/12.906111/80.241667
+61,"St. George's Cathedral",Church,13.052138,80.252898,782,164,1.15,yes,ok,https://www.openstreetmap.org/?mlat=13.052138&mlon=80.252898#map=17/13.052138/80.252898
+62,"Hafiz Ahmad Khan Mosque",Mosque,13.053128,80.27348,1486,43,0.77,yes,ok,https://www.openstreetmap.org/?mlat=13.053128&mlon=80.273480#map=17/13.053128/80.273480
+63,"Triplicane Big Mosque",Mosque,13.06,80.27,640,172,0.64,yes,ok,https://www.openstreetmap.org/?mlat=13.060000&mlon=80.270000#map=17/13.060000/80.270000
+64,Dakshinchitra,Museum,12.822995,80.241989,19456,437,1.33,yes,ok,https://www.openstreetmap.org/?mlat=12.822995&mlon=80.241989#map=17/12.822995/80.241989
+65,"Tiruvalidhayam Tiruvallesvarar Temple",Temple,13.0974,80.1871,2005,165,1.62,yes,ok,https://www.openstreetmap.org/?mlat=13.097400&mlon=80.187100#map=17/13.097400/80.187100
+66,"Vadapalani Andavar Temple",Temple,13.0527,80.2136,236,190,0.48,yes,ok,https://www.openstreetmap.org/?mlat=13.052700&mlon=80.213600#map=17/13.052700/80.213600
+67,"Thyagaraja Temple, Tiruvottiyur",Temple,13.15,80.3,87,153,8.07,yes,ok,https://www.openstreetmap.org/?mlat=13.150000&mlon=80.300000#map=17/13.150000/80.300000
+68,"Bhaktavatsala Perumal Temple, Thirunindravur",Temple,13.1113889,80.0261111,9277,76,18.5,yes,ok,https://www.openstreetmap.org/?mlat=13.111389&mlon=80.026111#map=17/13.111389/80.026111
+69,"Bahram Jung Mosque",Mosque,13.062732,80.264363,219,60,0.45,yes,ok,https://www.openstreetmap.org/?mlat=13.062732&mlon=80.264363#map=17/13.062732/80.264363
+70,"Dharma Kidangu Mosque",Mosque,13.095885,80.290635,486,230,4.73,yes,ok,https://www.openstreetmap.org/?mlat=13.095885&mlon=80.290635#map=17/13.095885/80.290635
+71,"Periamet Mosque",Mosque,13.08468,80.27018,336,88,2.27,yes,possible_centroid,https://www.openstreetmap.org/?mlat=13.084680&mlon=80.270180#map=17/13.084680/80.270180
+72,Masjid-o-Anwari,Mosque,13.062864,80.2734169,675,273,1.1,yes,ok,https://www.openstreetmap.org/?mlat=13.062864&mlon=80.273417#map=17/13.062864/80.273417
+73,"Triplicane Labbai Jamaath Masjid",Mosque,13.0555556,80.2716944,1155,319,0.88,yes,ok,https://www.openstreetmap.org/?mlat=13.055556&mlon=80.271694#map=17/13.055556/80.271694
+74,Kishkinta,Park,12.938304,80.079088,10350,354,16.14,yes,ok,https://www.openstreetmap.org/?mlat=12.938304&mlon=80.079088#map=17/12.938304/80.079088
+75,"Tamil Nadu Police Museum",Museum,13.0741228,80.262614,543,96,0.85,yes,ok,https://www.openstreetmap.org/?mlat=13.074123&mlon=80.262614#map=17/13.074123/80.262614
+76,"Nageshwara Rao Park",Park,13.0363889,80.2630556,1767,357,1.41,yes,ok,https://www.openstreetmap.org/?mlat=13.036389&mlon=80.263056#map=17/13.036389/80.263056
+77,"Anna Nagar Ayyappan Koil, Chennai",Temple,13.085,80.2130556,365,11,1.5,yes,ok,https://www.openstreetmap.org/?mlat=13.085000&mlon=80.213056#map=17/13.085000/80.213056
+78,"Vedapureeswarar Temple, Thiruverkadu",Temple,13.0713889,80.1147222,2760,126,8.63,yes,ok,https://www.openstreetmap.org/?mlat=13.071389&mlon=80.114722#map=17/13.071389/80.114722
+79,"Ashtalakshmi Kovil",Temple,12.9925,80.2706,5358,497,5.77,yes,ok,https://www.openstreetmap.org/?mlat=12.992500&mlon=80.270600#map=17/12.992500/80.270600
+80,"Dash n Splash",Park,13.027691,80.010831,8013,884,19.56,yes,ok,https://www.openstreetmap.org/?mlat=13.027691&mlon=80.010831#map=17/13.027691/80.010831
+81,"MGM Dizzee World",Park,12.826458,80.243647,19190,375,1.55,yes,ok,https://www.openstreetmap.org/?mlat=12.826458&mlon=80.243647#map=17/12.826458/80.243647
+82,"Queens Land",Park,13.029374,80.028818,6102,167,17.6,yes,ok,https://www.openstreetmap.org/?mlat=13.029374&mlon=80.028818#map=17/13.029374/80.028818
+83,"VGP Universal Kingdom",Park,12.9142,80.2506,10643,37,8.89,yes,ok,https://www.openstreetmap.org/?mlat=12.914200&mlon=80.250600#map=17/12.914200/80.250600
+84,"Madhya Kailash",Temple,13.0063889,80.2469444,2621,52,3.56,yes,ok,https://www.openstreetmap.org/?mlat=13.006389&mlon=80.246944#map=17/13.006389/80.246944
+85,"St. Andrew's Church, Chennai",Church,13.0798,80.2637,252,58,1.43,yes,ok,https://www.openstreetmap.org/?mlat=13.079800&mlon=80.263700#map=17/13.079800/80.263700
+86,"Golden Beach",Beach,12.91307,80.25276,10875,275,8.85,yes,ok,https://www.openstreetmap.org/?mlat=12.913070&mlon=80.252760#map=17/12.913070/80.252760
+87,"Ramanujan Math Park",Park,13.1135,80.2906,685,232,5.52,yes,ok,https://www.openstreetmap.org/?mlat=13.113500&mlon=80.290600#map=17/13.113500/80.290600
+88,"Tamilnadu Science and Technology Center","Science Centre",13.0127211,80.2412148,1816,300,3.43,yes,ok,https://www.openstreetmap.org/?mlat=13.012721&mlon=80.241215#map=17/13.012721/80.241215
+89,"Madhavaram botanical garden",Park,13.149122,80.242935,5640,170,4.16,yes,ok,https://www.openstreetmap.org/?mlat=13.149122&mlon=80.242935#map=17/13.149122/80.242935
+90,"Spectrum Mall","Shopping Mall",13.112312,80.236268,3535,155,3.17,yes,ok,https://www.openstreetmap.org/?mlat=13.112312&mlon=80.236268#map=17/13.112312/80.236268
+91,"People's Park, Chennai",Park,13.073444,80.273222,373,57,1.82,yes,ok,https://www.openstreetmap.org/?mlat=13.073444&mlon=80.273222#map=17/13.073444/80.273222
+92,"Secretariat Park, Chennai",Park,13.0805556,80.2888889,783,73,3.61,yes,ok,https://www.openstreetmap.org/?mlat=13.080556&mlon=80.288889#map=17/13.080556/80.288889
+93,"Natesan Park",Park,13.0375,80.2361111,787,225,1.45,yes,ok,https://www.openstreetmap.org/?mlat=13.037500&mlon=80.236111#map=17/13.037500/80.236111
+94,"Mathur MMDA Park",Park,13.1724,80.24788,6049,110,6.8,yes,ok,https://www.openstreetmap.org/?mlat=13.172400&mlon=80.247880#map=17/13.172400/80.247880
+95,"Perambur Flyover Park",Park,13.10888,80.24345,3405,86,0.87,yes,ok,https://www.openstreetmap.org/?mlat=13.108880&mlon=80.243450#map=17/13.108880/80.243450
+96,"Ettampadai Temple",Temple,13.051514,80.275124,1732,89,0.76,yes,ok,https://www.openstreetmap.org/?mlat=13.051514&mlon=80.275124#map=17/13.051514/80.275124
+97,"Kandaswami Temple, Georgetown",Temple,13.0939,80.2839,210,242,3.97,yes,ok,https://www.openstreetmap.org/?mlat=13.093900&mlon=80.283900#map=17/13.093900/80.283900
+98,"Rajah Annamalaipuram Ayyappan Koil, Chennai",Temple,13.0186,80.2681,3074,125,3.22,yes,ok,https://www.openstreetmap.org/?mlat=13.018600&mlon=80.268100#map=17/13.018600/80.268100
+99,"Madhava Perumal temple",Temple,13.0377778,80.2713889,2616,309,1.1,yes,ok,https://www.openstreetmap.org/?mlat=13.037778&mlon=80.271389#map=17/13.037778/80.271389
+100,"Anjaneya Temple, Nanganallur",Temple,12.986276,80.194308,1006,185,2.59,yes,ok,https://www.openstreetmap.org/?mlat=12.986276&mlon=80.194308#map=17/12.986276/80.194308
+101,"Butt Road Jumma Masjid",Mosque,13.0091102,80.1936641,982,288,3.16,yes,ok,https://www.openstreetmap.org/?mlat=13.009110&mlon=80.193664#map=17/13.009110/80.193664
+102,"Church of Our Lady of Light, Chennai",Church,13.0333333,80.25,519,216,1.07,yes,ok,https://www.openstreetmap.org/?mlat=13.033333&mlon=80.250000#map=17/13.033333/80.250000
+103,"St. Theresa Church, Perambur",Church,13.122191,80.240214,4669,297,1.18,yes,ok,https://www.openstreetmap.org/?mlat=13.122191&mlon=80.240214#map=17/13.122191/80.240214
+104,"May Day Park",Park,13.0734444,80.2710335,416,169,1.6,yes,ok,https://www.openstreetmap.org/?mlat=13.073444&mlon=80.271034#map=17/13.073444/80.271034
+105,"Kalaignar Centenary Park",Park,13.0506,80.2541,764,161,1.07,yes,ok,https://www.openstreetmap.org/?mlat=13.050600&mlon=80.254100#map=17/13.050600/80.254100
+106,"Abhirami Mega Mall","Shopping Mall",13.086185,80.248078,832,160,2.19,yes,ok,https://www.openstreetmap.org/?mlat=13.086185&mlon=80.248078#map=17/13.086185/80.248078
+107,"Sivaji Ganesan Memorial",Memorial,13.0163,80.2593,2548,25,3.18,yes,ok,https://www.openstreetmap.org/?mlat=13.016300&mlon=80.259300#map=17/13.016300/80.259300
+108,"Agasteeswarar Temple, Kolapakkam",Temple,13.012202,80.150728,2678,178,5.77,yes,ok,https://www.openstreetmap.org/?mlat=13.012202&mlon=80.150728#map=17/13.012202/80.150728
+109,"Kamakshi Amman Temple, Saidapet",Temple,13.021001,80.220251,798,106,3.19,yes,ok,https://www.openstreetmap.org/?mlat=13.021001&mlon=80.220251#map=17/13.021001/80.220251
+110,"Kamakshi Amman Temple, Mangadu",Temple,13.029969,80.110375,1864,221,8.86,yes,ok,https://www.openstreetmap.org/?mlat=13.029969&mlon=80.110375#map=17/13.029969/80.110375
+111,"Kothandaramaswami Temple, Nandambakkam",Temple,13.017302,80.191254,1522,162,3.3,yes,ok,https://www.openstreetmap.org/?mlat=13.017302&mlon=80.191254#map=17/13.017302/80.191254
+112,"Kovur Sundareswarar Temple",Temple,13.012324,80.121257,3235,290,8.42,yes,ok,https://www.openstreetmap.org/?mlat=13.012324&mlon=80.121257#map=17/13.012324/80.121257
+113,"Kurungaleeswarar Temple",Temple,13.0731,80.1974,247,265,1.33,yes,ok,https://www.openstreetmap.org/?mlat=13.073100&mlon=80.197400#map=17/13.073100/80.197400
+114,"Thiruvalluvar Temple",Temple,13.0398073,80.2710717,2457,165,0.87,yes,ok,https://www.openstreetmap.org/?mlat=13.039807&mlon=80.271072#map=17/13.039807/80.271072
+115,"Tirusoolanathar Temple",Temple,12.9733333,80.1658333,835,754,5.97,yes,ok,https://www.openstreetmap.org/?mlat=12.973333&mlon=80.165833#map=17/12.973333/80.165833
+116,"Velleeswarar Temple",Temple,13.0322222,80.2694444,2524,256,1.7,yes,ok,https://www.openstreetmap.org/?mlat=13.032222&mlon=80.269444#map=17/13.032222/80.269444
+117,"Karaneeswarar Temple, Saidapet",Temple,13.0247222,80.2230556,529,143,3.22,yes,ok,https://www.openstreetmap.org/?mlat=13.024722&mlon=80.223056#map=17/13.024722/80.223056
+118,"Masilamaniswara Temple, Thirumullaivoyal",Temple,13.1166667,80.1166667,7601,431,9.16,yes,ok,https://www.openstreetmap.org/?mlat=13.116667&mlon=80.116667#map=17/13.116667/80.116667
+119,"Chennai Om Sri Skandhashramam",Temple,12.9206111,80.1485,6889,250,10.93,yes,ok,https://www.openstreetmap.org/?mlat=12.920611&mlon=80.148500#map=17/12.920611/80.148500
+120,"Hridayaleeswarar Temple",Temple,13.1116667,80.0280556,9165,280,18.29,yes,ok,https://www.openstreetmap.org/?mlat=13.111667&mlon=80.028056#map=17/13.111667/80.028056
+121,"Nandeeswarar Temple",Temple,12.9944444,80.2005556,275,30,1.83,yes,ok,https://www.openstreetmap.org/?mlat=12.994444&mlon=80.200556#map=17/12.994444/80.200556
+122,"Adikesava Perumal temple, Mylapore",Temple,13.0305556,80.2705556,2688,476,1.89,yes,ok,https://www.openstreetmap.org/?mlat=13.030556&mlon=80.270556#map=17/13.030556/80.270556
+123,"Kundrathur Murugan Temple",Temple,12.9974,80.0966,5694,63,11.55,yes,ok,https://www.openstreetmap.org/?mlat=12.997400&mlon=80.096600#map=17/12.997400/80.096600
+124,"Dhenupureeswarar Temple",Temple,12.8986,80.16,9135,170,9.87,yes,ok,https://www.openstreetmap.org/?mlat=12.898600&mlon=80.160000#map=17/12.898600/80.160000
+125,"St. Lazarus' Church, Chennai",Church,13.0261,80.2743,3227,99,2.44,yes,ok,https://www.openstreetmap.org/?mlat=13.026100&mlon=80.274300#map=17/13.026100/80.274300
+126,"Masjid e Mahmood, Choolaimedu",Mosque,13.0647456,80.2299166,1188,220,1.44,yes,ok,https://www.openstreetmap.org/?mlat=13.064746&mlon=80.229917#map=17/13.064746/80.229917
+127,"Makkah Masjid, Chennai",Mosque,13.0583187,80.1517654,2457,304,4.36,yes,ok,https://www.openstreetmap.org/?mlat=13.058319&mlon=80.151765#map=17/13.058319/80.151765
+128,"Ravishwarar Temple",Temple,13.1157,80.2617,2237,107,2.78,yes,ok,https://www.openstreetmap.org/?mlat=13.115700&mlon=80.261700#map=17/13.115700/80.261700
+129,"Kasi Viswanatha Temple, Ayanavaram",Temple,13.098,80.2411944,2247,74,1.51,yes,ok,https://www.openstreetmap.org/?mlat=13.098000&mlon=80.241194#map=17/13.098000/80.241194
+130,"Kasi Viswanatha Temple, West Mambalam",Temple,13.0358889,80.2251944,1340,281,2.34,yes,ok,https://www.openstreetmap.org/?mlat=13.035889&mlon=80.225194#map=17/13.035889/80.225194
+131,"Prasanna Venkatesa Perumal Temple, Saidapet",Temple,13.030938,80.218896,945,192,2.4,yes,ok,https://www.openstreetmap.org/?mlat=13.030938&mlon=80.218896#map=17/13.030938/80.218896
+132,"Kalyana Varadharaja Perumal Temple",Temple,13.1534,80.2966,402,76,7.97,yes,ok,https://www.openstreetmap.org/?mlat=13.153400&mlon=80.296600#map=17/13.153400/80.296600
+133,"Egmore Seenivaasa Perumaal temple",Temple,13.075505,80.254582,528,214,0.81,yes,ok,https://www.openstreetmap.org/?mlat=13.075505&mlon=80.254582#map=17/13.075505/80.254582
+134,"Peravallur Sundararaja Perumal Temple",Temple,13.112255,80.231445,3300,14,0.52,yes,ok,https://www.openstreetmap.org/?mlat=13.112255&mlon=80.231445#map=17/13.112255/80.231445
+135,"Ekambareswarar Temple, Chennai",Temple,13.08817,80.2784,615,290,3.16,yes,ok,https://www.openstreetmap.org/?mlat=13.088170&mlon=80.278400#map=17/13.088170/80.278400
+136,"Kumaran Kundram",Temple,12.9438,80.143,4695,32,9.7,yes,ok,https://www.openstreetmap.org/?mlat=12.943800&mlon=80.143000#map=17/12.943800/80.143000
+137,"Velleswarar Temple, Mangadu",Temple,13.0288889,80.1066667,2032,479,9.28,yes,ok,https://www.openstreetmap.org/?mlat=13.028889&mlon=80.106667#map=17/13.028889/80.106667
+138,"Tirukkandalam Sivanandeswarar Temple",Temple,13.2452778,80.0952778,21138,2709,20.84,yes,ok,https://www.openstreetmap.org/?mlat=13.245278&mlon=80.095278#map=17/13.245278/80.095278
+139,"Ranganatha Temple, Thiruneermalai",Temple,12.963681,80.114686,5682,216,11.57,yes,ok,https://www.openstreetmap.org/?mlat=12.963681&mlon=80.114686#map=17/12.963681/80.114686
+140,"Arthanarisvarar Temple, Ezhumur",Temple,13.0780556,80.2530556,239,93,1.05,yes,ok,https://www.openstreetmap.org/?mlat=13.078056&mlon=80.253056#map=17/13.078056/80.253056
+141,"Tirttapaleeswarar Temple, Triplicane",Temple,13.04798,80.27436,2031,144,0.54,yes,ok,https://www.openstreetmap.org/?mlat=13.047980&mlon=80.274360#map=17/13.047980/80.274360
+142,"Thiruvettisvarar Temple, Thiruvettisvaranpettai",Temple,13.0613,80.2726,735,197,0.95,yes,ok,https://www.openstreetmap.org/?mlat=13.061300&mlon=80.272600#map=17/13.061300/80.272600
+143,"Pathala Ponniamman Temple",Temple,13.0812222,80.2489167,274,284,0.56,yes,ok,https://www.openstreetmap.org/?mlat=13.081222&mlon=80.248917#map=17/13.081222/80.248917
+144,"Mahalingapuram Ayyappan Temple",Temple,13.0563889,80.2318056,2080,261,2.28,yes,ok,https://www.openstreetmap.org/?mlat=13.056389&mlon=80.231806#map=17/13.056389/80.231806
+145,"Perambur Ayyappan Temple",Temple,13.1108611,80.2455556,3587,285,1.02,yes,ok,https://www.openstreetmap.org/?mlat=13.110861&mlon=80.245556#map=17/13.110861/80.245556
+146,"Ayanavaram Kariyamanikka Perumal Temple",Temple,13.09733,80.22587,1537,252,2.01,yes,ok,https://www.openstreetmap.org/?mlat=13.097330&mlon=80.225870#map=17/13.097330/80.225870
+147,"Zion Church, Chintadripet",Church,13.0751944,80.2719167,572,64,1.76,yes,ok,https://www.openstreetmap.org/?mlat=13.075194&mlon=80.271917#map=17/13.075194/80.271917
+148,"Our Lady of Lourdes Shrine",Church,13.1091111,80.2408333,3482,107,0.61,yes,ok,https://www.openstreetmap.org/?mlat=13.109111&mlon=80.240833#map=17/13.109111/80.240833
+149,"Olympia Tech Park",Park,13.01499,80.203596,250,97,2.91,yes,ok,https://www.openstreetmap.org/?mlat=13.014990&mlon=80.203596#map=17/13.014990/80.203596
+150,"Alsa Mall","Shopping Mall",13.068636,80.257157,1016,82,1.34,yes,ok,https://www.openstreetmap.org/?mlat=13.068636&mlon=80.257157#map=17/13.068636/80.257157
+151,"Ramee Mall","Shopping Mall",13.042805,80.248346,176,177,2.34,yes,ok,https://www.openstreetmap.org/?mlat=13.042805&mlon=80.248346#map=17/13.042805/80.248346
+152,"Madras War Cemetery",Memorial,13.014128,80.194016,1249,51,3.49,yes,ok,https://www.openstreetmap.org/?mlat=13.014128&mlon=80.194016#map=17/13.014128/80.194016
+153,"St. Matthias' Church, Vepery",Church,13.0874076,80.2611236,871,137,1.42,yes,ok,https://www.openstreetmap.org/?mlat=13.087408&mlon=80.261124#map=17/13.087408/80.261124
+154,"Marine Kingdom","Tourist Attraction",12.912187,80.250312,10815,195,8.67,yes,ok,https://www.openstreetmap.org/?mlat=12.912187&mlon=80.250312#map=17/12.912187/80.250312
+155,"Chennai Aero Park",Park,13.052883,80.249859,703,94,1.13,yes,ok,https://www.openstreetmap.org/?mlat=13.052883&mlon=80.249859#map=17/13.052883/80.249859
+156,"Dr. M. S. Swaminathan Wetland Eco Park",Park,13.0392,80.1465,513,319,4.82,yes,ok,https://www.openstreetmap.org/?mlat=13.039200&mlon=80.146500#map=17/13.039200/80.146500
+157,"Chandra Mall","Shopping Mall",13.046975,80.190317,2358,63,2.14,yes,ok,https://www.openstreetmap.org/?mlat=13.046975&mlon=80.190317#map=17/13.046975/80.190317

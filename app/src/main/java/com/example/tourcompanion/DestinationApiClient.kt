@@ -202,7 +202,15 @@ class DestinationApiClient(private val baseUrl: String = AppConfig.BASE_URL) {
                     nearbyAttractions = nearbyAttractions,
                     isActive = isActive,
                     latitude = latitude,
-                    longitude = longitude
+                    longitude = longitude,
+                    verificationLevel = item.optString("verification_level", "verified").ifBlank { "verified" },
+                    timingsStatus = item.optString("timings_status", "verified").ifBlank { "verified" },
+                    entryFeeStatus = item.optString("entry_fee_status", "verified").ifBlank { "verified" },
+                    nameTa = if (item.isNull("name_ta")) "" else item.optString("name_ta", ""),
+                    nameHi = if (item.isNull("name_hi")) "" else item.optString("name_hi", ""),
+                    area = if (item.isNull("area")) "" else item.optString("area", ""),
+                    nearestMetro = if (item.isNull("nearest_metro")) "" else item.optString("nearest_metro", ""),
+                    nearestBusStop = if (item.isNull("nearest_bus_stop")) "" else item.optString("nearest_bus_stop", "")
                 )
             )
         }

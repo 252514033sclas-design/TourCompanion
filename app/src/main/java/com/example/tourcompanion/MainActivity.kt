@@ -547,7 +547,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ---------------------------------------------------------
-    // Explore tab: 56 verified Chennai destinations
+    // Explore tab: dynamic verified + approved collected Chennai destinations
     // ---------------------------------------------------------
 
     private fun setupExploreDestinations() {
@@ -625,9 +625,10 @@ class MainActivity : AppCompatActivity() {
                     allDestinations = result.data
                     exploreDestinationsLoaded = true
                     val count = allDestinations.size
+                    val verifiedCount = allDestinations.count { it.verificationLevel != "collected" }
                     findViewById<TextView>(R.id.exploreDestinationsTitle).text =
-                        "Explore Chennai ($count Verified Destinations)"
-                    subtitleView.text = "$count verified Chennai destinations"
+                        "Explore Chennai ($count destinations)"
+                    subtitleView.text = "$count destinations ($verifiedCount verified)"
                     renderExploreCategoryChips()
                     renderExploreDestinations()
                 }
@@ -704,6 +705,9 @@ class MainActivity : AppCompatActivity() {
             val catOk = selectedExploreCategory.isEmpty() || dest.category.equals(selectedExploreCategory, ignoreCase = true)
             val queryOk = query.isEmpty() ||
                 dest.name.lowercase().contains(query) ||
+                dest.nameTa.lowercase().contains(query) ||
+                dest.nameHi.lowercase().contains(query) ||
+                dest.area.lowercase().contains(query) ||
                 dest.category.lowercase().contains(query) ||
                 dest.searchTags.lowercase().contains(query) ||
                 dest.overview.lowercase().contains(query)
@@ -737,8 +741,9 @@ class MainActivity : AppCompatActivity() {
                 iconView.text = categoryIconFor(dest.category)
                 iconView.visibility = View.VISIBLE
             }
+            val tierTag = if (dest.verificationLevel == "collected") " • Collected data" else " • Verified"
             card.findViewById<TextView>(R.id.destCategoryBadge).text =
-                dest.category.ifBlank { "Destination" }
+                dest.category.ifBlank { "Destination" } + tierTag
             card.findViewById<TextView>(R.id.destName).text = NameFormatter.clean(dest.name)
             val approvedNames = approvedSourceNames[dest.id]
             val overviewText = dest.overview.ifBlank { "Tap to view details, timings, and travel routes." }

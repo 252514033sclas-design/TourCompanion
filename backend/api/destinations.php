@@ -25,12 +25,16 @@ try {
     if ($limit < 0) $limit = 0;
     if ($limit > 250) $limit = 250;
 
-    // Fetch live tier counts
-    $counts = ['total' => 0, 'verified' => 0, 'collected' => 0];
-    $cRes = $conn->query("SELECT verification_level, COUNT(*) AS cnt FROM destinations WHERE is_active = 1 GROUP BY verification_level");
+    // Fetch live tier counts (public counts include ONLY active/approved rows)
+    $counts = ['total' => 0, 'verified' => 0, 'collected' => 0, 'hidden' => 0];
+    $cRes = $conn->query("SELECT verification_level, listing_status, COUNT(*) AS cnt FROM destinations GROUP BY verification_level, listing_status");
     if ($cRes) {
         while ($cr = $cRes->fetch_assoc()) {
             $n = (int)$cr['cnt'];
+            if (($cr['listing_status'] ?? 'active') !== 'active') {
+                $counts['hidden'] += $n;
+                continue;
+            }
             $counts['total'] += $n;
             if (($cr['verification_level'] ?? '') === 'collected') {
                 $counts['collected'] += $n;
@@ -55,7 +59,7 @@ try {
         }
     }
 
-    $baseConditions = ["d.is_active = 1"];
+    $baseConditions = ["d.is_active = 1", "d.listing_status = 'active'"];
     $baseParams = [];
     $baseTypes = '';
 

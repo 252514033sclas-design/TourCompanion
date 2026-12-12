@@ -1701,7 +1701,7 @@ if ($matchedDestId === null) {
 }
 
 if ($matchedDestId !== null) {
-    $st = $conn->prepare("SELECT name, category, area, overview, timings, entry_fee, nearest_metro, nearest_bus_stop, things_to_do, safety_tips, verification_level, timings_status, entry_fee_status, overview_source, overview_licence, source_url, verified_on FROM destinations WHERE id = ? AND is_active = 1");
+    $st = $conn->prepare("SELECT name, category, area, overview, timings, entry_fee, nearest_metro, nearest_bus_stop, things_to_do, safety_tips, verification_level, timings_status, entry_fee_status, overview_source, overview_licence, source_url, verified_on FROM destinations WHERE id = ? AND is_active = 1 AND listing_status = 'active'");
     $st->bind_param('i', $matchedDestId);
     $st->execute();
     $row = $st->get_result()->fetch_assoc();
@@ -2049,6 +2049,47 @@ if (function_exists('classify_intent_with_local_llm') && function_exists('is_loc
             exit;
         }
     }
+}
+
+// ==========================================================================
+// 7️⃣a  UNKNOWN PLACE CHECK (never fall through to generic travel tip)
+// ==========================================================================
+if (preg_match('/^(?:tell me about|about|where is|timings?(?: for| of)?|entry fee(?: for| of)?|info(?:rmation)? (?:on|about))\s+(.+?)[?.!]*$/i', $cleanQ, $pm)) {
+    $askedPlace = trim($pm[1]);
+    $suggestions = [];
+    $allActiveRes = $conn->query("SELECT name FROM destinations WHERE is_active = 1 AND listing_status = 'active'");
+    if ($allActiveRes && $askedPlace !== '') {
+        $askedLower = mb_strtolower($askedPlace, 'UTF-8');
+        $scored = [];
+        while ($ar = $allActiveRes->fetch_assoc()) {
+            $nm = (string)$ar['name'];
+            $nmLower = mb_strtolower($nm, 'UTF-8');
+            similar_text($askedLower, $nmLower, $pct);
+            if ($pct >= 35.0 || strpos($nmLower, $askedLower) !== false) {
+                $scored[] = ['name' => $nm, 'pct' => $pct];
+            }
+        }
+        usort($scored, static fn($a, $b) => $b['pct'] <=> $a['pct']);
+        foreach (array_slice($scored, 0, 3) as $sc) {
+            $suggestions[] = $sc['name'];
+        }
+    }
+    $msg = "I don't have that place in my data yet.";
+    if (!empty($suggestions)) {
+        $msg .= " Closest matches in our verified data: " . implode(', ', $suggestions) . ".";
+    }
+    echo json_encode([
+        'success'                 => true,
+        'intent'                  => 'UNKNOWN_PLACE',
+        'requires_gemma'          => false,
+        'verified_info_available' => false,
+        'topic'                   => null,
+        'suggestions'             => $suggestions,
+        'verified_facts'          => new stdClass(),
+        'answer'                  => $msg,
+        'deterministic_answer'    => $msg,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
 }
 
 // ==========================================================================
