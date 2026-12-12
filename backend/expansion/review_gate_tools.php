@@ -41,7 +41,7 @@ function infer_category(string $name, string $currentCategory): string {
     $l = strtolower($name);
     if (str_contains($l, 'zoological') || str_contains($l, ' zoo')) return 'Zoo & Wildlife';
     if (str_contains($l, 'planetarium') || str_contains($l, 'science')) return 'Science Centre';
-    if (str_contains($l, 'theme park') || str_contains($l, 'dizzee') || str_contains($l, 'kishkinta') || str_contains($l, 'queens land') || str_contains($l, 'universal kingdom') || str_contains($l, 'splash')) return 'Park';
+    if (str_contains($l, 'theme park') || str_contains($l, 'dizzee') || str_contains($l, 'kishkinta') || str_contains($l, 'queens land') || str_contains($l, 'universal kingdom') || str_contains($l, 'splash')) return 'Amusement Park';
     if (str_contains($l, 'mall') || str_contains($l, 'marketcity') || str_contains($l, 'skywalk')) return 'Shopping Mall';
     if (str_contains($l, 'cathedral') || str_contains($l, 'church') || str_contains($l, 'basilica') || str_contains($l, 'chapel')) return 'Church';
     if (str_contains($l, 'mosque') || str_contains($l, 'masjid') || str_contains($l, 'dargah')) return 'Mosque';

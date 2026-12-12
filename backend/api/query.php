@@ -1676,18 +1676,31 @@ $aliasRes  = $conn->query($aliasSql);
 $dbAliases = [];
 while ($aliasRes && $arow = $aliasRes->fetch_assoc()) $dbAliases[] = $arow;
 $aliasMatch = resolveAliasMatch($question, $dbAliases, $conn);
+// Guard: reject matches whose matched alias is purely a generic category/city word (EN/TA/HI)
+$genericCategoryWords = [
+    'museum', 'temple', 'kovil', 'koil', 'park', 'beach', 'mall', 'church', 'mosque', 'masjid',
+    'memorial', 'fort', 'market', 'heritage', 'chennai', 'madras', 'place', 'garden',
+    'அருங்காட்சியகம்', 'கோயில்', 'கோவில்', 'பூங்கா', 'கடற்கரை', 'மால்', 'தேவாலயம்', 'மசூதி', 'நினைவிடம்', 'கோட்டை', 'சந்தை', 'சென்னை', 'தமிழ்நாடு',
+    'संग्रहालय', 'मंदिर', 'पार्क', 'समुद्र तट', 'तट', 'बीच', 'मॉल', 'चर्च', 'गिरजाघर', 'मस्जिद', 'स्मारक', 'किला', 'बाज़ार', 'बाजार', 'चेन्नई', 'तमिलनाडु',
+];
+if ($aliasMatch !== null) {
+    $matchedAliasClean = mb_strtolower(trim((string)($aliasMatch['matched_alias'] ?? '')), 'UTF-8');
+    if (in_array($matchedAliasClean, $genericCategoryWords, true)) {
+        $aliasMatch = null;
+    }
+}
 if ($aliasMatch !== null) {
     $matchedDestId = $aliasMatch['destination_id'];
     $matchedName   = $aliasMatch['canonical_name'] ?? $aliasMatch['destination_name'];
 }
 
-// Fallback hard-coded pattern list
+// Fallback hard-coded pattern list (place-specific names only — NO bare generic category words)
 if ($matchedDestId === null) {
     $patterns = [
-        1 => ['marina beach','marina','மெரினா','மரினா','मरीना बीच','मरीना'],
+        1 => ['marina beach','marina','மெரினா','மெரீனா','மரினா','मरीना बीच','मरीना'],
         2 => ['kapaleeshwarar','kapaleeswarar','kapaleeshwar','mylapore temple','கபாலீஸ்வரர்','कपालेश्वर','कपालीश्वर'],
         3 => ['fort st george','fort st. george','st mary','st. mary','புனித ஜார்ஜ்','फोर्ट सेंट जॉर्ज'],
-        4 => ['government museum','egmore museum','national art gallery','அருங்காட்சியகம்','எழும்பூர் அருங்காட்சியகம்','एग्मोर संग्रहालय','संग्रहालय'],
+        4 => ['government museum','egmore museum','national art gallery','அரசு அருங்காட்சியகம்','எழும்பூர் அருங்காட்சியகம்','एग्मोर संग्रहालय','सरकारी संग्रहालय'],
         5 => ['besant nagar beach','besant nagar','elliot','elliots','edward elliot','பெசன்ட் நகர்','इलियट्स बीच','इलियट्स'],
     ];
     foreach ($patterns as $id => $keys) {
