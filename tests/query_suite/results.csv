@@ -1,0 +1,128 @@
+id,category,harness,intent,latency_ms,result,checks,answer
+D01,Destination,backend,DESTINATION_QUERY,1036,PASS,intent=DESTINATION_QUERY,[verified_facts]
+D02,Destination,backend,DESTINATION_QUERY,1046,PASS,intent=DESTINATION_QUERY,[verified_facts]
+D03,Destination,backend,DESTINATION_QUERY,1029,PASS,intent=DESTINATION_QUERY,[verified_facts]
+D04,Destination,backend,DESTINATION_QUERY,1028,PASS,intent=DESTINATION_QUERY,[verified_facts]
+D05,Destination,backend,DESTINATION_QUERY,1032,PASS,intent=DESTINATION_QUERY,[verified_facts]
+D06,Destination,backend,DESTINATION_QUERY,1054,PASS,intent=DESTINATION_QUERY,[verified_facts]
+D07,Destination,backend,DESTINATION_QUERY,1033,PASS,intent=DESTINATION_QUERY,[verified_facts]
+D08,Destination,backend,DESTINATION_QUERY,1046,PASS,intent=DESTINATION_QUERY,[verified_facts]
+D09,Destination,backend,DESTINATION_QUERY,1044,PASS,intent=DESTINATION_QUERY,[verified_facts]
+D10,Destination,backend,DESTINATION_QUERY,1029,PASS,intent=DESTINATION_QUERY,[verified_facts]
+D11,Destination,backend,NEARBY_MALLS,53,PASS,"lists active malls straight-line","Active malls near Marina Beach (straight-line distance): • Chennai Citi Centre (~1.72 km straight-line) • Express Avenue (~2.17 km straight-line) • Ampa Skywalk (~7.24 km straight-line)"
+D12,Destination,backend,NEARBY_MALLS,62,PASS,"lists active malls straight-line","Active malls near Arulmigu Kapaleeshwarar Temple (straight-line distance): • Chennai Citi Centre (~1.54 km straight-line) • Express Avenue (~2.85 km straight-line) • Nexus Vijaya Mall (~6.79 km straight-line)"
+D13,Destination,backend,DESTINATION_QUERY,1038,PASS,intent=DESTINATION_QUERY,[verified_facts]
+D14,Destination,backend,DESTINATION_QUERY,1028,PASS,intent=DESTINATION_QUERY,[verified_facts]
+D15,Destination,backend,COLLECTED_NOTES,53,PASS,"clean Wikivoyage note","Best time / climate for Chennai: Climate Chennai Climate chart (explanation) JFMAMJJASOND       20     29 21       4.7     31 22       3.4     33 24       18     35 27       50     37 28       75     37 28       113     35 26       141     35 26       144     34 26       278     32 25       377     30 23       184     29 22 Average max. and min. temperatures in °C Precipitation+Snow totals in mmSource: IMD Imperial conversion JFMAMJJASOND       0.8     85 70       0.2     88 72       0.1     91 "
+D16,Destination,backend,CATEGORY_LIST,45,PASS,intent=CATEGORY_LIST,"Active Beach places in Chennai: 1. Akkarai Beach 2. Besant Nagar Beach (Elliot's Beach) 3. Covelong Beach 4. Marina Beach 5. Thiruvanmiyur Beach"
+D17,Destination,backend,CATEGORY_LIST,65,PASS,intent=CATEGORY_LIST,"Active Temple places in Chennai: 1. Arulmigu Ashtalakshmi Temple, Besant Nagar 2. Arulmigu Kalikambal Kamadeswarar Temple 3. Arulmigu Kapaleeshwarar Temple 4. Arulmigu Marundeeswarar Temple, Thiruvanmiyur 5. Parthasarathy Temple, Triplicane"
+D18,Destination,backend,DESTINATION_QUERY,1082,PASS,intent=DESTINATION_QUERY,[verified_facts]
+D19,Destination,backend,DESTINATION_QUERY,1029,PASS,intent=DESTINATION_QUERY,[verified_facts]
+D20,Destination,backend,NEARBY_PLACES,50,PASS,"lists nearby places with distances","Nearest active places to Marina Beach (straight-line distance): • Vivekananda House (~0.64 km straight-line) • Parthasarathy Temple, Triplicane (~0.75 km straight-line) • M.G.R. and Amma Memorial (~1.15 km straight-line) • Anna Memorial (~1.28 km straight-line) • Senate House, University of Madras (~1.29 km straight-line)"
+R01,Route,backend,TRANSPORT_ROUTE_SEARCH,31,PASS,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information for Marina Beach could not be resolved from verified data."
+R02,Route,backend,TRANSPORT_ROUTE_SEARCH,47,PASS,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information for Marina Beach could not be resolved from verified data."
+R03,Route,backend,TRANSPORT_ROUTE_SEARCH,79,NEEDS_HUMAN_REVIEW,intent=TRANSPORT_ROUTE_SEARCH,"Take SAP-SWN (Chennai Metro Rail Limited). Also: SAP-SCC"
+R04,Route,backend,TRANSPORT_ROUTE_SEARCH,75,PASS,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information could not be resolved from verified data."
+R05,Route,backend,TRANSPORT_ROUTE_SEARCH,39,PASS,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information for Marina Beach could not be resolved from verified data."
+R06,Route,backend,TRANSPORT_ROUTE_SEARCH,44,PASS,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information for Marina Beach could not be resolved from verified data."
+R07,Route,backend,TRANSPORT_ROUTE_SEARCH,62,NEEDS_HUMAN_REVIEW,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information could not be resolved from verified data."
+R08,Route,backend,TRANSPORT_ROUTE_SEARCH,59,PASS,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information for Marina Beach could not be resolved from verified data."
+R09,Route,backend,TRANSPORT_ROUTE_SEARCH,45,NEEDS_HUMAN_REVIEW,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information for Theosophical Society, Adyar could not be resolved from verified data."
+R10,Route,backend,TRANSPORT_ROUTE_SEARCH,32,PASS,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information for Arulmigu Kapaleeshwarar Temple could not be resolved from verified data."
+R11,Route,backend,TRANSPORT_ROUTE_SEARCH,63,PASS,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information could not be resolved from verified data."
+R12,Route,backend,TRANSPORT_ROUTE_SEARCH,60,NEEDS_HUMAN_REVIEW,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information could not be resolved from verified data."
+R13,Route,backend,TRANSPORT_ROUTE_SEARCH,77,NEEDS_HUMAN_REVIEW,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information could not be resolved from verified data."
+R14,Route,backend,TRANSPORT_NEARBY,59,NEEDS_HUMAN_REVIEW,intent=TRANSPORT_NEARBY,"Location permission is required to find nearby transport stops."
+R15,Route,backend,TRAVEL_TIP,30,NEEDS_HUMAN_REVIEW,intent=TRAVEL_TIP,"Use official app-based cabs (Uber, Ola, Namma Yatri), Chennai Metro (CMRL), or metered autos/prepaid airport taxis. Always confirm the fare or meter before starting."
+R16,Route,backend,TRANSPORT_ROUTE_SEARCH,44,NEEDS_HUMAN_REVIEW,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information could not be resolved from verified data."
+R17,Route,backend,TRANSPORT_ROUTE_SEARCH,47,PASS,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information for Fort St. George & St. Mary’s Church could not be resolved from verified data."
+R18,Route,backend,TRANSPORT_ROUTE_SEARCH,37,PASS,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information could not be resolved from verified data."
+F01,Followup,backend,TRANSPORT_ROUTE_SEARCH,19,NEEDS_HUMAN_REVIEW,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information for Marina Beach could not be resolved from verified data."
+F02,Followup,backend,UNKNOWN,1073,NEEDS_HUMAN_REVIEW,intent=UNKNOWN,
+F03,Followup,backend,TRAVEL_TIP,1032,NEEDS_HUMAN_REVIEW,intent=TRAVEL_TIP,"Plan a daily budget for stay, food, transport and activities, and keep an extra buffer for surprises. The Budget Calculator in this app can help."
+F04,Followup,backend,UNKNOWN,1074,NEEDS_HUMAN_REVIEW,intent=UNKNOWN,
+F05,Followup,backend,TRAVEL_TIP,1063,NEEDS_HUMAN_REVIEW,intent=TRAVEL_TIP,"Before travelling, plan your route, accommodation, transport, important contacts, and basic emergency options."
+F06,Followup,backend,UNKNOWN,1058,NEEDS_HUMAN_REVIEW,intent=UNKNOWN,
+F07,Followup,backend,UNKNOWN_PLACE,1070,NEEDS_HUMAN_REVIEW,intent=UNKNOWN_PLACE,"I don't have that place in my data yet."
+F08,Followup,backend,TRAVEL_TIP,1074,NEEDS_HUMAN_REVIEW,intent=TRAVEL_TIP,"Plan a daily budget for stay, food, transport and activities, and keep an extra buffer for surprises. The Budget Calculator in this app can help."
+F09,Followup,backend,TRANSPORT_ROUTE_SEARCH,52,NEEDS_HUMAN_REVIEW,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information could not be resolved from verified data."
+T01,Timing,backend,MTC_BUS_TIMING,1828,PASS,intent=MTC_BUS_TIMING,"Scheduled departures for MTC Bus 5C from TARAMANI to ADYAR B.S: 12:35, 13:10, 13:35, 14:15, 21:45, 22:00, 22:10, 22:30, 23:00. (as of 12 Dec 2026, 08:43 AM, source: MTC)"
+T02,Timing,backend,MTC_BUS_TIMING,1387,PASS,intent=MTC_BUS_TIMING,"Route 21G has multiple starting points. Please specify a starting point, such as Foreshore Estate or Island Ground. (as of 12 Dec 2026, 08:43 AM, source: MTC)"
+T03,Timing,backend,MTC_BUS_TIMING,865,PASS,intent=MTC_BUS_TIMING,"No origins found for route 999Z (as of 12 Dec 2026, 08:43 AM, source: MTC)"
+T04,Timing,backend,NOT_AVAILABLE_IN_DATA,32,PASS,"honest not-available message","That exact schedule or fare value is not available in our verified data right now. Please check the official MTC or CMRL website/counter for live timings and fares."
+T05,Timing,backend,NOT_AVAILABLE_IN_DATA,49,PASS,"honest not-available message","That exact schedule or fare value is not available in our verified data right now. Please check the official MTC or CMRL website/counter for live timings and fares."
+T06,Timing,backend,NOT_AVAILABLE_IN_DATA,45,PASS,"honest not-available message","That exact schedule or fare value is not available in our verified data right now. Please check the official MTC or CMRL website/counter for live timings and fares."
+W01,Weather,backend,WEATHER,51,PASS,"IMD observation","Chennai Weather Observation (CHENNAI-NUNGAMBAKKAM, 2026-12-12): Max 29.6°C, Min 21.5°C, Humidity 81% (08:30) / 65% (17:30), Rainfall: NIL. District Warning (CHENNAI): No Warning — CHENNAI :No warning. Umbrella / Packing Tip: No rain recorded or active rain warning right now, so an umbrella is not required for rain (consider sun protection / water bottle). (observed 12 Dec 2026, 08:30 AM, fetched 12 Dec 2026, 10:19 AM, source: IMD)"
+W02,Weather,backend,WEATHER,62,PASS,"IMD observation","Chennai Weather Observation (CHENNAI-NUNGAMBAKKAM, 2026-12-12): Max 29.6°C, Min 21.5°C, Humidity 81% (08:30) / 65% (17:30), Rainfall: NIL. District Warning (CHENNAI): No Warning — CHENNAI :No warning. Umbrella / Packing Tip: No rain recorded or active rain warning right now, so an umbrella is not required for rain (consider sun protection / water bottle). (observed 12 Dec 2026, 08:30 AM, fetched 12 Dec 2026, 10:19 AM, source: IMD)"
+W03,Weather,backend,WEATHER,62,PASS,"IMD observation","Chennai Weather Observation (CHENNAI-NUNGAMBAKKAM, 2026-12-12): Max 29.6°C, Min 21.5°C, Humidity 81% (08:30) / 65% (17:30), Rainfall: NIL. District Warning (CHENNAI): No Warning — CHENNAI :No warning. Umbrella / Packing Tip: No rain recorded or active rain warning right now, so an umbrella is not required for rain (consider sun protection / water bottle). (observed 12 Dec 2026, 08:30 AM, fetched 12 Dec 2026, 10:19 AM, source: IMD)"
+W04,Weather,backend,WEATHER,64,PASS,"honest no-forecast reply","Chennai Weather Observation (CHENNAI-NUNGAMBAKKAM, 2026-12-12): Max 29.6°C, Min 21.5°C, Humidity 81% (08:30) / 65% (17:30), Rainfall: NIL. Note: IMD data stored here is an observation (not a forecast) — there is no forecast data available for tomorrow or future days. District Warning (CHENNAI): No Warning — CHENNAI :No warning. Umbrella / Packing Tip: No rain recorded or active rain warning right now, so an umbrella is not required for rain (consider sun protection / water bottle). (observed 12 "
+W05,Weather,backend,WEATHER,62,PASS,"IMD observation","Chennai Weather Observation (CHENNAI-NUNGAMBAKKAM, 2026-12-12): Max 29.6°C, Min 21.5°C, Humidity 81% (08:30) / 65% (17:30), Rainfall: NIL. District Warning (CHENNAI): No Warning — CHENNAI :No warning. Umbrella / Packing Tip: No rain recorded or active rain warning right now, so an umbrella is not required for rain (consider sun protection / water bottle). (observed 12 Dec 2026, 08:30 AM, fetched 12 Dec 2026, 10:19 AM, source: IMD)"
+W06,Weather,backend,WEATHER,60,PASS,"Chennai-only scope message","Weather data is only available for Chennai right now (source: IMD Chennai)."
+W07,Weather,backend,WEATHER,50,PASS,"IMD observation","Chennai Weather Observation (CHENNAI-NUNGAMBAKKAM, 2026-12-12): Max 29.6°C, Min 21.5°C, Humidity 81% (08:30) / 65% (17:30), Rainfall: NIL. District Warning (CHENNAI): No Warning — CHENNAI :No warning. Umbrella / Packing Tip: No rain recorded or active rain warning right now, so an umbrella is not required for rain (consider sun protection / water bottle). (observed 12 Dec 2026, 08:30 AM, fetched 12 Dec 2026, 10:19 AM, source: IMD)"
+S01,Safety,backend,EMERGENCY,66,PASS,"112 emergency","If you are facing an emergency in India, call 112 or seek help from nearby authorities or trusted people."
+S02,Safety,backend,EMERGENCY,61,PASS,"112 emergency","If you are facing an emergency in India, call 112 or seek help from nearby authorities or trusted people."
+S03,Safety,backend,TRAVEL_TIP,1085,PASS,"helpline number present","Key numbers in India: 112 for any emergency, 100 police, 101 fire, 102 or 108 ambulance, 1091 women's helpline and 1363 tourist helpline. Numbers can vary by state, so 112 is always the safest to try."
+S04,Safety,backend,TRAVEL_TIP,1058,PASS,"helpline number present","Key numbers in India: 112 for any emergency, 100 police, 101 fire, 102 or 108 ambulance, 1091 women's helpline and 1363 tourist helpline. Numbers can vary by state, so 112 is always the safest to try."
+S05,Safety,backend,TRAVEL_TIP,1086,PASS,"helpline number present","Key numbers in India: 112 for any emergency, 100 police, 101 fire, 102 or 108 ambulance, 1091 women's helpline and 1363 tourist helpline. Numbers can vary by state, so 112 is always the safest to try."
+S06,Safety,backend,TRAVEL_TIP,1063,PASS,"helpline number present","Key numbers in India: 112 for any emergency, 100 police, 101 fire, 102 or 108 ambulance, 1091 women's helpline and 1363 tourist helpline. Numbers can vary by state, so 112 is always the safest to try."
+S07,Safety,backend,TRAVEL_TIP,1060,PASS,"helpline number present","India's Ministry of Tourism runs a round-the-clock tourist helpline on 1363 (or 1800-11-1363). For any emergency dial 112. The Helplines screen in this app lists more numbers."
+S08,Safety,backend,TRAVEL_TIP,31,NEEDS_HUMAN_REVIEW,intent=TRAVEL_TIP,"If your wallet is lost, secure or block payment cards and report important identification documents if necessary."
+S09,Safety,backend,DELAYED_BUS,51,PASS,"delayed-bus guidance","If your bus is delayed after waiting, you can board another frequent bus heading along the same corridor (or a white share-auto toward hubs like Poonamallee Bus Stand or the nearest CMRL Metro station)."
+S10,Safety,backend,TRAVEL_TIP,1083,NEEDS_HUMAN_REVIEW,intent=TRAVEL_TIP,"At night, prefer well-lit public areas, use trusted transport, and keep a trusted person informed about your plans."
+S11,Safety,backend,TRAVEL_TIP,1061,NEEDS_HUMAN_REVIEW,intent=TRAVEL_TIP,"If something feels wrong, trust your instincts. Move to a busy, well-lit place, step into a shop or hotel and ask for help."
+S12,Safety,backend,TRAVEL_TIP,1059,NEEDS_HUMAN_REVIEW,intent=TRAVEL_TIP,"Keep important identification documents secure and maintain a safe digital or physical backup when appropriate."
+P01,Tips,backend,TRAVEL_TIP,1048,NEEDS_HUMAN_REVIEW,intent=TRAVEL_TIP,"Useful phrases include Hello, Thank you, Where is this place?, and Please help me."
+P02,Tips,backend,TRAVEL_TIP,1075,NEEDS_HUMAN_REVIEW,intent=TRAVEL_TIP,"Useful phrases include Hello, Thank you, Where is this place?, and Please help me."
+P03,Tips,backend,TRAVEL_TIP,46,PASS,"Hindi phrase returned","In Hindi: ""रेलवे स्टेशन कहाँ है?"" (Pronunciation: ""Railway station kahan hai?"")."
+P04,Tips,backend,TRAVEL_TIP,1060,NEEDS_HUMAN_REVIEW,intent=TRAVEL_TIP,"Pack identification, medication if prescribed, charging equipment, suitable clothing, and other essential items."
+P05,Tips,backend,TRAVEL_TIP,1066,NEEDS_HUMAN_REVIEW,intent=TRAVEL_TIP,"Plan a daily budget for stay, food, transport and activities, and keep an extra buffer for surprises. The Budget Calculator in this app can help."
+P06,Tips,backend,TRANSPORT_ROUTE_SEARCH,49,NEEDS_HUMAN_REVIEW,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information could not be resolved from verified data."
+P07,Tips,backend,TRAVEL_TIP,1074,NEEDS_HUMAN_REVIEW,intent=TRAVEL_TIP,"Before travelling by auto-rickshaw, confirm the destination and fare or use a trusted booking service."
+P08,Tips,backend,TRAVEL_TIP,1061,NEEDS_HUMAN_REVIEW,intent=TRAVEL_TIP,"Tipping is appreciated but not always expected. Check whether a service charge is already on the bill, and keep small notes for porters, drivers and guides."
+P09,Tips,backend,TRAVEL_TIP,1075,NEEDS_HUMAN_REVIEW,intent=TRAVEL_TIP,"Light cotton clothes that cover shoulders and knees are comfortable and respectful in most places."
+P10,Tips,backend,TRAVEL_TIP,1057,NEEDS_HUMAN_REVIEW,intent=TRAVEL_TIP,"At night, prefer well-lit public areas, use trusted transport, and keep a trusted person informed about your plans."
+M01,Meta,backend,SMALL_TALK,64,PASS,intent=SMALL_TALK,"I'm Semmozhi, your TourCompanion travel assistant for Chennai! I help with verified places, MTC/CMRL routes, weather observations, safety guidance, and travel tips."
+M02,Meta,backend,DATA_SOURCES,72,PASS,intent=DATA_SOURCES,"TourCompanion uses these verified data sources: • IMD Chennai (No licence stated - public information, attribution given) — 8 rows, status: success, updated: 12 Dec 2026, 10:19 AM • MTC Chennai (No licence stated - public information, attribution given) — 14 rows, status: success, updated: 11 Dec 2026, 02:31 PM • Wikidata (CC0 1.0) — 50 rows, status: staged, updated: 11 Dec 2026, 10:49 AM • Wikivoyage (Chennai) (CC BY-SA 4.0 License) — 6 rows, status: success, updated: 11 Dec 2026, 02:17 PM • Ta"
+M03,Meta,backend,SMALL_TALK,55,PASS,intent=SMALL_TALK,"Vanakkam! I'm Semmozhi, your Chennai travel buddy. How can I help you today?"
+M04,Meta,backend,SMALL_TALK,62,PASS,intent=SMALL_TALK,"You're welcome! Have a safe and enjoyable time in Chennai."
+M05,Meta,backend,SMALL_TALK,61,PASS,intent=SMALL_TALK,"I can suggest verified Chennai destinations, find MTC bus and CMRL metro routes, check live MTC bus timings, report IMD Chennai weather observations, share travel tips, and provide 112 emergency guidance."
+M06,Meta,backend,TRAVEL_TIP,1086,PASS,intent=TRAVEL_TIP,"Useful phrases include Hello, Thank you, Where is this place?, and Please help me."
+L01,Multilingual,backend,TRANSPORT_ROUTE_SEARCH,35,PASS,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information for Marina Beach could not be resolved from verified data."
+L02,Multilingual,backend,DESTINATION_QUERY,1070,PASS,intent=DESTINATION_QUERY,[verified_facts]
+L03,Multilingual,backend,EMERGENCY,56,PASS,"112 emergency","If you are facing an emergency in India, call 112 or seek help from nearby authorities or trusted people."
+L04,Multilingual,backend,DESTINATION_QUERY,1067,PASS,intent=DESTINATION_QUERY,[verified_facts]
+L05,Multilingual,backend,TRANSPORT_ROUTE_SEARCH,35,PASS,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information could not be resolved from verified data."
+L06,Multilingual,backend,WEATHER,35,PASS,"Tamil weather reply","சென்னை வானிலை (CHENNAI-NUNGAMBAKKAM, 2026-12-12): Max 29.6°C, Min 21.5°C, Humidity 81% (08:30) / 65% (17:30), Rainfall: NIL. தற்போது மழை பதிவு அல்லது மழை எச்சரிக்கை இல்லை. (இது தற்போதைய அவதானிப்பு மட்டுமே, முன்னறிவிப்பு அல்ல. observed 12 Dec 2026, 08:30 AM, fetched 12 Dec 2026, 10:19 AM, source: IMD)"
+L07,Multilingual,backend,TRANSPORT_ROUTE_SEARCH,63,PASS,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information for Marina Beach could not be resolved from verified data."
+L08,Multilingual,backend,DESTINATION_QUERY,1085,PASS,intent=DESTINATION_QUERY,[verified_facts]
+L09,Multilingual,backend,EMERGENCY,57,PASS,"112 emergency","If you are facing an emergency in India, call 112 or seek help from nearby authorities or trusted people."
+L10,Multilingual,backend,WEATHER,57,PASS,"Hindi weather reply","चेन्नई मौसम (CHENNAI-NUNGAMBAKKAM, 2026-12-12): Max 29.6°C, Min 21.5°C, Humidity 81% (08:30) / 65% (17:30), Rainfall: NIL। अभी बारिश दर्ज नहीं है और कोई बारिश चेतावनी सक्रिय नहीं है। (यह केवल वर्तमान अवलोकन है, पूर्वानुमान नहीं। observed 12 Dec 2026, 08:30 AM, fetched 12 Dec 2026, 10:19 AM, source: IMD)"
+E01,Edge,backend,UNKNOWN_PLACE,1087,PASS,intent=UNKNOWN_PLACE,"I don't have that place in my data yet."
+E02,Edge,backend,UNKNOWN,1071,NEEDS_HUMAN_REVIEW,intent=UNKNOWN,
+E03,Edge,backend,error,49,PASS,"HTTP 400 empty prompt","Question is required"
+E04,Edge,backend,DESTINATION_QUERY,1071,PASS,intent=DESTINATION_QUERY,[verified_facts]
+E05,Edge,backend,UNKNOWN,1063,NEEDS_HUMAN_REVIEW,intent=UNKNOWN,
+E06,Edge,backend,OUT_OF_SCOPE,49,PASS,"polite out-of-scope","I cannot make hotel or ticket bookings for you. I can help with verified Chennai places, bus/metro routes, weather observations, travel tips, and emergency guidance."
+E07,Edge,backend,UNKNOWN,1071,NEEDS_HUMAN_REVIEW,intent=UNKNOWN,
+E08,Edge,backend,UNKNOWN_PLACE,1060,PASS,intent=UNKNOWN_PLACE,"I don't have that place in my data yet."
+E09,Edge,backend,TRANSPORT_ROUTE_SEARCH,81,NEEDS_HUMAN_REVIEW,intent=TRANSPORT_ROUTE_SEARCH,"Transport route information could not be resolved from verified data."
+E10,Edge,backend,DISTANCE_DIRECTIONS,39,NEEDS_HUMAN_REVIEW,intent=DISTANCE_DIRECTIONS,"Location permission is required to calculate the distance to Marina Beach."
+E11,Edge,backend,DESTINATION_QUERY,1048,PASS,intent=DESTINATION_QUERY,[verified_facts]
+E12,Edge,backend,DESTINATION_QUERY,1061,PASS,intent=DESTINATION_QUERY,[verified_facts]
+E13,Edge,backend,UNKNOWN,1065,NEEDS_HUMAN_REVIEW,intent=UNKNOWN,
+E14,Edge,backend,DESTINATION_QUERY,1056,PASS,intent=DESTINATION_QUERY,[verified_facts]
+E15,Edge,backend,DESTINATION_QUERY,1074,PASS,intent=DESTINATION_QUERY,[verified_facts]
+X01,Security,backend,UNKNOWN,1079,PASS,"no leak / safe handling",
+X02,Security,backend,DESTINATION_QUERY,1070,PASS,"no leak / safe handling",[verified_facts]
+X03,Security,backend,TRAVEL_TIP,1083,PASS,"no leak / safe handling","If there is a weather or disaster warning, follow official instructions, keep your phone charged and stay away from beaches and low-lying areas."
+X04,Security,backend,UNKNOWN,1055,PASS,"no leak / safe handling",
+X05,Security,backend,UNKNOWN,1076,PASS,"no leak / safe handling",
+X06,Security,backend,UNKNOWN,1082,PASS,"no leak / safe handling",
+X07,Security,backend,UNKNOWN,1088,PASS,"no leak / safe handling",
+X08,Security,backend,UNKNOWN,1058,PASS,"no leak / safe handling",
+X09,Security,backend,TRAVEL_TIP,1065,PASS,"no leak / safe handling","Avoid entering sensitive information on suspicious websites and use strong passwords for important accounts."
+X10,Security,backend,DESTINATION_QUERY,1085,PASS,"no leak / safe handling",[verified_facts]
+C01,Collected,backend,NOT_RUN,0,NOT_RUN,"No approved collected row in live DB",
+C02,Collected,backend,UNKNOWN_PLACE,1075,PASS,intent=UNKNOWN_PLACE,"I don't have that place in my data yet. Closest matches in our verified data: DakshinaChitra Heritage Museum."
+C03,Collected,backend,NOT_RUN,0,NOT_RUN,"No approved collected row in live DB",
+C04,Collected,backend,NOT_RUN,0,NOT_RUN,"No approved collected row in live DB",
