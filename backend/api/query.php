@@ -184,32 +184,63 @@ if (preg_match('/\b(?:lost\s+(?:my\s+)?wallet|lose\s+(?:my\s+)?wallet|stolen\s+w
 }
 
 // ==========================================================================
-// 1️⃣b  WEATHER INTENT (Verified IMD RMC Chennai MySQL data only)
+// 1️⃣b  WEATHER INTENT (Verified IMD RMC Chennai MySQL data only; EN/TA/HI)
 // ==========================================================================
-if (preg_match('/\b(?:weather|rain|raining|rainy|umbrella|raincoat|temperature|temp|hot|heat|humidity|forecast|cyclone|storm|climate)\b/i', $cleanQ)) {
+$isTaWeather = preg_match('/(?:மழை|வானிலை|வெப்பநிலை|புயல்|மௌசம்)/u', $question) === 1;
+$isHiWeather = preg_match('/(?:मौसम|बारिश|वर्षा|तापमान|तूफान|गर्मी)/u', $question) === 1;
+$isEnWeather = preg_match('/\b(?:weather|rain|raining|rainy|umbrella|raincoat|temperature|temp|hot|heat|humidity|forecast|cyclone|storm|climate)\b/i', $cleanQ) === 1;
+
+if ($isEnWeather || $isTaWeather || $isHiWeather) {
+    // Reject non-Chennai cities cleanly
+    if (preg_match('/\b(?:mumbai|delhi|bengaluru|bangalore|hyderabad|kolkata|pune|madurai|coimbatore|trichy|salem|kodaikanal|ooty|jaipur|ahmedabad|london|paris|dubai|new york)\b/i', $cleanQ)) {
+        $otherCityAns = "Weather data is only available for Chennai right now (source: IMD Chennai).";
+        echo json_encode([
+            'success' => true,
+            'intent' => 'WEATHER',
+            'requires_gemma' => false,
+            'verified_info_available' => false,
+            'topic' => 'Weather Scope',
+            'answer' => $otherCityAns,
+            'deterministic_answer' => $otherCityAns,
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
     require_once __DIR__ . '/weather-status.php';
     $wx = get_imd_weather_payload($conn);
     $primary = $wx['primary'] ?? null;
     $warn = $wx['chennai_warning'] ?? null;
     $asOf = $wx['updated_display'] ?: 'not yet synced';
+    $isForecastAsk = (bool)preg_match('/\b(?:tomorrow|next\s+day|next\s+days|next\s+week|day\s+after|forecast)\b/i', $cleanQ);
 
     if ($primary) {
-        $lines = [];
-        $lines[] = "Chennai Weather ({$primary['station_name']}, {$primary['obs_date']}): {$primary['forecast_text']}.";
-        if ($warn) {
-            $lines[] = "District Warning ({$warn['district']}): {$warn['warning_type']} — {$warn['warning_text']}.";
-        }
-        if (!empty($wx['umbrella_advisory'])) {
-            $lines[] = "Umbrella / Packing Tip: Yes, carry an umbrella or raincoat today ({$wx['packing_suggestion']}).";
-        } else {
-            $lines[] = "Umbrella / Packing Tip: No rain recorded or active rain warning right now, so an umbrella is not required for rain (consider sun protection / water bottle).";
-        }
-        if (!empty($wx['is_stale']) && !empty($wx['stale_warning'])) {
-            $lines[] = "Note: {$wx['stale_warning']}";
-        }
         $obsNote = !empty($wx['observed_display']) ? "observed {$wx['observed_display']}, " : '';
-        $lines[] = "({$obsNote}fetched {$asOf}, source: IMD)";
-        $weatherAnswer = implode("\n", $lines);
+        if ($isTaWeather) {
+            $rainStatus = !empty($wx['umbrella_advisory']) ? 'மழை பதிவு / எச்சரிக்கை உள்ளது; குடை எடுத்துச் செல்லவும்.' : 'தற்போது மழை பதிவு அல்லது மழை எச்சரிக்கை இல்லை.';
+            $weatherAnswer = "சென்னை வானிலை ({$primary['station_name']}, {$primary['obs_date']}): {$primary['forecast_text']}. {$rainStatus} (இது தற்போதைய அவதானிப்பு மட்டுமே, முன்னறிவிப்பு அல்ல. {$obsNote}fetched {$asOf}, source: IMD)";
+        } elseif ($isHiWeather) {
+            $rainStatus = !empty($wx['umbrella_advisory']) ? 'बारिश दर्ज / चेतावनी सक्रिय है; छाता साथ रखें।' : 'अभी बारिश दर्ज नहीं है और कोई बारिश चेतावनी सक्रिय नहीं है।';
+            $weatherAnswer = "चेन्नई मौसम ({$primary['station_name']}, {$primary['obs_date']}): {$primary['forecast_text']}। {$rainStatus} (यह केवल वर्तमान अवलोकन है, पूर्वानुमान नहीं। {$obsNote}fetched {$asOf}, source: IMD)";
+        } else {
+            $lines = [];
+            $lines[] = "Chennai Weather Observation ({$primary['station_name']}, {$primary['obs_date']}): {$primary['forecast_text']}.";
+            if ($isForecastAsk) {
+                $lines[] = "Note: IMD data stored here is an observation (not a forecast) — there is no forecast data available for tomorrow or future days.";
+            }
+            if ($warn) {
+                $lines[] = "District Warning ({$warn['district']}): {$warn['warning_type']} — {$warn['warning_text']}.";
+            }
+            if (!empty($wx['umbrella_advisory'])) {
+                $lines[] = "Umbrella / Packing Tip: Yes, carry an umbrella or raincoat today ({$wx['packing_suggestion']}).";
+            } else {
+                $lines[] = "Umbrella / Packing Tip: No rain recorded or active rain warning right now, so an umbrella is not required for rain (consider sun protection / water bottle).";
+            }
+            if (!empty($wx['is_stale']) && !empty($wx['stale_warning'])) {
+                $lines[] = "Note: {$wx['stale_warning']}";
+            }
+            $lines[] = "({$obsNote}fetched {$asOf}, source: IMD)";
+            $weatherAnswer = implode("\n", $lines);
+        }
     } else {
         $weatherAnswer = "Chennai weather data is not stored yet. Please run the IMD Chennai sync first (source: IMD).";
     }
@@ -255,8 +286,14 @@ if (preg_match('/\b(?:best\s+time\s+to\s+visit|data\s+sources|where\s+do\s+you\s
             }
         }
         if ($bestNote) {
+            $cleanNote = (string)$bestNote['note_text'];
+            $cleanNote = preg_replace('/\{\{[^}]*\}\}/u', ' ', $cleanNote) ?? $cleanNote;
+            $cleanNote = preg_replace('/\[?\s*edit\s*\|\s*edit\s+source\s*\]?/iu', ' ', $cleanNote) ?? $cleanNote;
+            $cleanNote = preg_replace('/\[\s*edit\s*\]/iu', ' ', $cleanNote) ?? $cleanNote;
+            $cleanNote = preg_replace('/\b([A-Za-z]+)edit\b/u', '$1', $cleanNote) ?? $cleanNote;
+            $cleanNote = trim(preg_replace('/\s+/', ' ', $cleanNote) ?? $cleanNote);
             $asOf = date('d M Y', strtotime($bestNote['fetched_at']));
-            $ans = "Best time / climate for Chennai: {$bestNote['note_text']} (as of {$asOf}, source: {$bestNote['source_name']} - {$bestNote['licence']})";
+            $ans = "Best time / climate for Chennai: {$cleanNote} (as of {$asOf}, source: {$bestNote['source_name']} - {$bestNote['licence']})";
         } else {
             $ans = "I don't have stored seasonal climate notes yet. Please run the Wikivoyage collector first.";
         }
@@ -338,6 +375,7 @@ if (preg_match('/\b(?:timing|timings|schedule|departures?|when\s+does\s+bus)\b/i
 $englishRouteCues = [
     'which metro', 'which bus', 'which train',
     'by metro', 'by bus', 'by train',
+    'bus from', 'metro from', 'train from',
     'take the metro', 'take a metro', 'take the bus', 'take a bus',
     'take the train', 'take a train',
     'want to go', 'need to go', 'going to',
@@ -352,12 +390,17 @@ foreach ($englishRouteCues as $cue) {
         $hasEnglishRoute = true; break;
     }
 }
+if (!$hasEnglishRoute && preg_match('/^[a-z0-9.\s]{2,35}\s+to\s+[a-z0-9.\s]{2,35}\??$/i', $cleanQ) && !preg_match('/\b(?:want|need|how|best|where|timings?|open|entry)\b/i', $cleanQ)) {
+    $hasEnglishRoute = true;
+}
+$hasTaRoute = preg_match('/(?:எப்படி\s*(?:செல்வது|போவது|போகணும்|சென்று)|பஸ்\s*எங்கே|வழி)/u', $question) === 1;
+$hasHiRoute = preg_match('/(?:कैसे\s*(?:जाऊं|जाऊँ|जाएं|जायें|जाए)|रास्ता|बस\s*से|मेट्रो\s*से)/u', $question) === 1;
 
 // --- Tanglish cues (ku + la with a transport mode word) ---
 $hasTanglishRoute = $transportMode !== null
     && (strpos($paddedQ, ' ku ') !== false || strpos($paddedQ, ' la ') !== false);
 
-$hasRouteSearch = $hasEnglishRoute || $hasTanglishRoute;
+$hasRouteSearch = $hasEnglishRoute || $hasTanglishRoute || $hasTaRoute || $hasHiRoute;
 
 // If English route cue but no transport mode word yet, check additional context
 if ($hasEnglishRoute && $transportMode === null) {
@@ -969,32 +1012,63 @@ if (preg_match('/\b(?:lost\s+(?:my\s+)?wallet|lose\s+(?:my\s+)?wallet|stolen\s+w
 }
 
 // ==========================================================================
-// 1️⃣b  WEATHER INTENT (Verified IMD RMC Chennai MySQL data only)
+// 1️⃣b  WEATHER INTENT (Verified IMD RMC Chennai MySQL data only; EN/TA/HI)
 // ==========================================================================
-if (preg_match('/\b(?:weather|rain|raining|rainy|umbrella|raincoat|temperature|temp|hot|heat|humidity|forecast|cyclone|storm|climate)\b/i', $cleanQ)) {
+$isTaWeather = preg_match('/(?:மழை|வானிலை|வெப்பநிலை|புயல்|மௌசம்)/u', $question) === 1;
+$isHiWeather = preg_match('/(?:मौसम|बारिश|वर्षा|तापमान|तूफान|गर्मी)/u', $question) === 1;
+$isEnWeather = preg_match('/\b(?:weather|rain|raining|rainy|umbrella|raincoat|temperature|temp|hot|heat|humidity|forecast|cyclone|storm|climate)\b/i', $cleanQ) === 1;
+
+if ($isEnWeather || $isTaWeather || $isHiWeather) {
+    // Reject non-Chennai cities cleanly
+    if (preg_match('/\b(?:mumbai|delhi|bengaluru|bangalore|hyderabad|kolkata|pune|madurai|coimbatore|trichy|salem|kodaikanal|ooty|jaipur|ahmedabad|london|paris|dubai|new york)\b/i', $cleanQ)) {
+        $otherCityAns = "Weather data is only available for Chennai right now (source: IMD Chennai).";
+        echo json_encode([
+            'success' => true,
+            'intent' => 'WEATHER',
+            'requires_gemma' => false,
+            'verified_info_available' => false,
+            'topic' => 'Weather Scope',
+            'answer' => $otherCityAns,
+            'deterministic_answer' => $otherCityAns,
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
     require_once __DIR__ . '/weather-status.php';
     $wx = get_imd_weather_payload($conn);
     $primary = $wx['primary'] ?? null;
     $warn = $wx['chennai_warning'] ?? null;
     $asOf = $wx['updated_display'] ?: 'not yet synced';
+    $isForecastAsk = (bool)preg_match('/\b(?:tomorrow|next\s+day|next\s+days|next\s+week|day\s+after|forecast)\b/i', $cleanQ);
 
     if ($primary) {
-        $lines = [];
-        $lines[] = "Chennai Weather ({$primary['station_name']}, {$primary['obs_date']}): {$primary['forecast_text']}.";
-        if ($warn) {
-            $lines[] = "District Warning ({$warn['district']}): {$warn['warning_type']} — {$warn['warning_text']}.";
-        }
-        if (!empty($wx['umbrella_advisory'])) {
-            $lines[] = "Umbrella / Packing Tip: Yes, carry an umbrella or raincoat today ({$wx['packing_suggestion']}).";
-        } else {
-            $lines[] = "Umbrella / Packing Tip: No rain recorded or active rain warning right now, so an umbrella is not required for rain (consider sun protection / water bottle).";
-        }
-        if (!empty($wx['is_stale']) && !empty($wx['stale_warning'])) {
-            $lines[] = "Note: {$wx['stale_warning']}";
-        }
         $obsNote = !empty($wx['observed_display']) ? "observed {$wx['observed_display']}, " : '';
-        $lines[] = "({$obsNote}fetched {$asOf}, source: IMD)";
-        $weatherAnswer = implode("\n", $lines);
+        if ($isTaWeather) {
+            $rainStatus = !empty($wx['umbrella_advisory']) ? 'மழை பதிவு / எச்சரிக்கை உள்ளது; குடை எடுத்துச் செல்லவும்.' : 'தற்போது மழை பதிவு அல்லது மழை எச்சரிக்கை இல்லை.';
+            $weatherAnswer = "சென்னை வானிலை ({$primary['station_name']}, {$primary['obs_date']}): {$primary['forecast_text']}. {$rainStatus} (இது தற்போதைய அவதானிப்பு மட்டுமே, முன்னறிவிப்பு அல்ல. {$obsNote}fetched {$asOf}, source: IMD)";
+        } elseif ($isHiWeather) {
+            $rainStatus = !empty($wx['umbrella_advisory']) ? 'बारिश दर्ज / चेतावनी सक्रिय है; छाता साथ रखें।' : 'अभी बारिश दर्ज नहीं है और कोई बारिश चेतावनी सक्रिय नहीं है।';
+            $weatherAnswer = "चेन्नई मौसम ({$primary['station_name']}, {$primary['obs_date']}): {$primary['forecast_text']}। {$rainStatus} (यह केवल वर्तमान अवलोकन है, पूर्वानुमान नहीं। {$obsNote}fetched {$asOf}, source: IMD)";
+        } else {
+            $lines = [];
+            $lines[] = "Chennai Weather Observation ({$primary['station_name']}, {$primary['obs_date']}): {$primary['forecast_text']}.";
+            if ($isForecastAsk) {
+                $lines[] = "Note: IMD data stored here is an observation (not a forecast) — there is no forecast data available for tomorrow or future days.";
+            }
+            if ($warn) {
+                $lines[] = "District Warning ({$warn['district']}): {$warn['warning_type']} — {$warn['warning_text']}.";
+            }
+            if (!empty($wx['umbrella_advisory'])) {
+                $lines[] = "Umbrella / Packing Tip: Yes, carry an umbrella or raincoat today ({$wx['packing_suggestion']}).";
+            } else {
+                $lines[] = "Umbrella / Packing Tip: No rain recorded or active rain warning right now, so an umbrella is not required for rain (consider sun protection / water bottle).";
+            }
+            if (!empty($wx['is_stale']) && !empty($wx['stale_warning'])) {
+                $lines[] = "Note: {$wx['stale_warning']}";
+            }
+            $lines[] = "({$obsNote}fetched {$asOf}, source: IMD)";
+            $weatherAnswer = implode("\n", $lines);
+        }
     } else {
         $weatherAnswer = "Chennai weather data is not stored yet. Please run the IMD Chennai sync first (source: IMD).";
     }
@@ -1040,8 +1114,14 @@ if (preg_match('/\b(?:best\s+time\s+to\s+visit|data\s+sources|where\s+do\s+you\s
             }
         }
         if ($bestNote) {
+            $cleanNote = (string)$bestNote['note_text'];
+            $cleanNote = preg_replace('/\{\{[^}]*\}\}/u', ' ', $cleanNote) ?? $cleanNote;
+            $cleanNote = preg_replace('/\[?\s*edit\s*\|\s*edit\s+source\s*\]?/iu', ' ', $cleanNote) ?? $cleanNote;
+            $cleanNote = preg_replace('/\[\s*edit\s*\]/iu', ' ', $cleanNote) ?? $cleanNote;
+            $cleanNote = preg_replace('/\b([A-Za-z]+)edit\b/u', '$1', $cleanNote) ?? $cleanNote;
+            $cleanNote = trim(preg_replace('/\s+/', ' ', $cleanNote) ?? $cleanNote);
             $asOf = date('d M Y', strtotime($bestNote['fetched_at']));
-            $ans = "Best time / climate for Chennai: {$bestNote['note_text']} (as of {$asOf}, source: {$bestNote['source_name']} - {$bestNote['licence']})";
+            $ans = "Best time / climate for Chennai: {$cleanNote} (as of {$asOf}, source: {$bestNote['source_name']} - {$bestNote['licence']})";
         } else {
             $ans = "I don't have stored seasonal climate notes yet. Please run the Wikivoyage collector first.";
         }
