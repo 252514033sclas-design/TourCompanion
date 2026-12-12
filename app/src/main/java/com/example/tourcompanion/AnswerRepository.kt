@@ -433,8 +433,14 @@ class AnswerRepository(
             0L
         }
 
+        val authToken = try {
+            if (Session.isLoggedIn(appContext)) Session.authToken(appContext) else ""
+        } catch (_: Exception) {
+            ""
+        }
+
         // Backend answer first when available (query.php connected to verified MySQL destinations/facts + Gemma synthesis)
-        val backendResult = remote.ask(effectiveQuestion, userId, conversationHistory = conversationHistory)
+        val backendResult = remote.ask(effectiveQuestion, userId, conversationHistory = conversationHistory, authToken = authToken)
         if (backendResult != null) {
             Log.d("AnswerRepository", "Backend returned: topic=${backendResult.topic}, specific=${backendResult.isSpecificTip}, ai=${backendResult.isAiGenerated}")
 

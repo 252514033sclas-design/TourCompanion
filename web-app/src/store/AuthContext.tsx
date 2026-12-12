@@ -73,6 +73,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!isOkStatus(res.status)) {
           throw new Error(res.message || 'Registration failed')
         }
+        if (res.token) {
+          localStorage.setItem('tc_token', res.token)
+        }
         if (res.user) {
           persistUser(res.user)
         } else if (res.user_id) {

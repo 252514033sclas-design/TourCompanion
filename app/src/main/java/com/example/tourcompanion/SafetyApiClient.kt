@@ -19,7 +19,7 @@ class SafetyApiClient(private val baseUrl: String = AppConfig.BASE_URL) {
 
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
-    suspend fun sendCheckIn(userId: Long, status: String): JSONObject? = withContext(Dispatchers.IO) {
+    suspend fun sendCheckIn(userId: Long, status: String, authToken: String? = null): JSONObject? = withContext(Dispatchers.IO) {
         try {
             val url = baseUrl + "safety-checkin.php"
             val bodyJson = JSONObject().apply {
@@ -28,10 +28,13 @@ class SafetyApiClient(private val baseUrl: String = AppConfig.BASE_URL) {
             }
             Log.d("SafetyApiClient", "CHECKIN: sending $status for user $userId to $url")
 
-            val request = Request.Builder()
+            val reqBuilder = Request.Builder()
                 .url(url)
                 .post(bodyJson.toString().toRequestBody(jsonType))
-                .build()
+            if (!authToken.isNullOrBlank()) {
+                reqBuilder.header("Authorization", "Bearer ${authToken.trim()}")
+            }
+            val request = reqBuilder.build()
 
             client.newCall(request).execute().use { response ->
                 Log.d("SafetyApiClient", "CHECKIN: HTTP ${response.code}")
@@ -48,7 +51,7 @@ class SafetyApiClient(private val baseUrl: String = AppConfig.BASE_URL) {
         }
     }
 
-    suspend fun getLatestStatus(userId: Long): JSONObject? = withContext(Dispatchers.IO) {
+    suspend fun getLatestStatus(userId: Long, authToken: String? = null): JSONObject? = withContext(Dispatchers.IO) {
         try {
             val url = baseUrl + "safety-status.php"
             val bodyJson = JSONObject().apply {
@@ -56,10 +59,13 @@ class SafetyApiClient(private val baseUrl: String = AppConfig.BASE_URL) {
             }
             Log.d("SafetyApiClient", "STATUS: fetching latest status for user $userId from $url")
 
-            val request = Request.Builder()
+            val reqBuilder = Request.Builder()
                 .url(url)
                 .post(bodyJson.toString().toRequestBody(jsonType))
-                .build()
+            if (!authToken.isNullOrBlank()) {
+                reqBuilder.header("Authorization", "Bearer ${authToken.trim()}")
+            }
+            val request = reqBuilder.build()
 
             client.newCall(request).execute().use { response ->
                 Log.d("SafetyApiClient", "STATUS: HTTP ${response.code}")

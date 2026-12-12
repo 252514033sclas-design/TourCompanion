@@ -59,8 +59,24 @@ class SafetyRepository(
             )
         }
 
-        // Logged-in user: attempt network call
-        val response = apiClient.sendCheckIn(userId, status)
+        // Logged-in user: attempt network call only when a valid session token is present
+        val token = Session.authToken(appContext)
+        if (token.isBlank()) {
+            queuePendingCheckIn(userId, status, now)
+            sp.edit()
+                .putString("cached_status_$userId", status)
+                .putString("cached_time_$userId", now)
+                .putBoolean("cached_synced_$userId", false)
+                .apply()
+            return@withContext CheckInResult(
+                success = true,
+                status = status,
+                isSynced = false,
+                isGuest = false,
+                message = "Saved locally. Please sign in again to sync."
+            )
+        }
+        val response = apiClient.sendCheckIn(userId, status, token)
 
         if (response != null && response.optString("status") == "ok") {
             Log.d("SafetyRepository", "Check-in synced to MySQL successfully for user $userId")
@@ -121,8 +137,9 @@ class SafetyRepository(
         // Before reading status, attempt to sync any pending check-ins
         syncPendingCheckIns(userId)
 
-        // Attempt to fetch from backend
-        val response = apiClient.getLatestStatus(userId)
+        // Attempt to fetch from backend only when a session token is present
+        val token = Session.authToken(appContext)
+        val response = if (token.isNotBlank()) apiClient.getLatestStatus(userId, token) else null
 
         if (response != null && response.optString("status") == "ok") {
             val checkin = response.optJSONObject("checkin")
@@ -175,6 +192,8 @@ class SafetyRepository(
 
     suspend fun syncPendingCheckIns(userId: Long): Int = withContext(Dispatchers.IO) {
         if (userId <= 0L) return@withContext 0
+        val token = Session.authToken(appContext)
+        if (token.isBlank()) return@withContext 0
 
         val queue = getPendingQueue()
         if (queue.isEmpty()) return@withContext 0
@@ -186,7 +205,7 @@ class SafetyRepository(
 
         for (item in queue) {
             if (item.userId == userId) {
-                val res = apiClient.sendCheckIn(item.userId, item.status)
+                val res = apiClient.sendCheckIn(item.userId, item.status, token)
                 if (res != null && res.optString("status") == "ok") {
                     syncedCount++
                     Log.d("SafetyRepository", "Pending check-in [${item.status}] synced successfully")

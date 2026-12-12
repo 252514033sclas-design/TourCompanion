@@ -7,6 +7,7 @@ header('Content-Type: application/json; charset=utf-8');
 // Load configuration and shared helpers
 // ---------------------------------------------------------------------
 require_once __DIR__ . '/../config.php';          // $conn defined here
+require_once __DIR__ . '/../auth_token.php';      // authenticate_user_from_token()
 require_once __DIR__ . '/destination-aliases.php'; // resolveAliasMatch()
 
 // Load existing Gemma synthesis helper (defines call_local_gemma, validators, etc.)
@@ -33,7 +34,8 @@ if (!is_array($payload)) {
 }
 
 $question = trim($payload['question'] ?? '');
-$userId   = isset($payload['user_id']) ? (int)$payload['user_id'] : 0;
+$authUser = authenticate_user_from_token($conn, null);
+$userId   = $authUser !== null ? (int)$authUser['id'] : 0; // Never trust client-supplied user_id
 $userLat  = isset($payload['latitude'])  ? (float)$payload['latitude']  : null;
 $userLon  = isset($payload['longitude']) ? (float)$payload['longitude'] : null;
 $history  = $payload['conversation_history'] ?? [];

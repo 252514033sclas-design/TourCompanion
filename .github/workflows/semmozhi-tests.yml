@@ -71,13 +71,15 @@ jobs:
           mysql -h 127.0.0.1 -P 3306 -u ci_user -pci_password tourcompanion_test < ci-tests/db/schema_and_seed.sql
           php backend/migrations/add_imd_weather_tables.php
           php backend/migrations/add_data_pipeline_tables.php
+          php backend/migrations/add_auth_rate_limits_table.php
 
-      - name: Run Offline Backend Data Pipeline & Approval Tests
+      - name: Run Offline Backend Data Pipeline, Approval & Security Tests
         run: |
           php backend/tests/test_imd_scraper.php
           php backend/tests/test_data_pipeline.php
           php backend/tests/test_wikidata_collector.php
           php backend/tests/test_review_approval.php
+          php backend/tests/test_security_hardening.php
 
       - name: Setup Node.js 20
         uses: actions/setup-node@v4

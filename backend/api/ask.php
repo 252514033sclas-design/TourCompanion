@@ -4,6 +4,7 @@ declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../auth_token.php';
 
 // Include local AI helper (Phase 2)
 if (file_exists(__DIR__ . '/../local_ai.php')) {
@@ -31,7 +32,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $input = json_decode(file_get_contents("php://input"), true);
 
 $question = trim($input['question'] ?? '');
-$userId = (int)($input['user_id'] ?? 0);
+$authUser = authenticate_user_from_token($conn, null);
+$userId = $authUser !== null ? (int)$authUser['id'] : 0; // Never trust client-supplied user_id
 $userLat = isset($input['latitude']) ? (float)$input['latitude'] : null;
 $userLon = isset($input['longitude']) ? (float)$input['longitude'] : null;
 $conversationHistory = function_exists('parse_and_validate_conversation_history')

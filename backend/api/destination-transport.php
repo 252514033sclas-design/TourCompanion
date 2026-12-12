@@ -307,9 +307,11 @@ try {
     echo json_encode(array_merge(["status" => "success"], $data), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
 } catch (Throwable $e) {
+    tc_log_server_error('destination-transport', $e->getMessage());
     http_response_code(500);
     echo json_encode([
         "status" => "error",
-        "message" => "Internal server error: " . $e->getMessage()
+        "error_code" => "TRANSPORT_INTERNAL_ERROR",
+        "message" => "Internal server error"
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }

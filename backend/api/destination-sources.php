@@ -457,7 +457,13 @@ function review_staged_record(mysqli $conn, array $params, ?string $authToken = 
         $conn->commit();
     } catch (Throwable $e) {
         $conn->rollback();
-        return ['http_code' => 500, 'status' => 'error', 'message' => 'Failed applying approved update: ' . $e->getMessage()];
+        tc_log_server_error('destination-sources', 'Apply update failed: ' . $e->getMessage());
+        return [
+            'http_code' => 500,
+            'status' => 'error',
+            'error_code' => 'APPLY_UPDATE_FAILED',
+            'message' => 'Failed applying approved update.'
+        ];
     }
 
     return [

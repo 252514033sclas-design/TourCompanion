@@ -15,6 +15,13 @@ object Session {
     fun userEmail(context: Context): String = sp(context).getString("user_email", "") ?: ""
     fun userLanguage(context: Context): String = sp(context).getString("user_language", "English") ?: "English"
     fun userCreatedAt(context: Context): String = sp(context).getString("user_created_at", "") ?: ""
+    fun authToken(context: Context): String = sp(context).getString("auth_token", "") ?: ""
+
+    fun saveToken(context: Context, token: String) {
+        if (token.isNotBlank()) {
+            sp(context).edit().putString("auth_token", token.trim()).apply()
+        }
+    }
 
     fun isLoggedIn(context: Context): Boolean = userId(context) > 0
 

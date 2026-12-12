@@ -200,17 +200,28 @@ function get_mtc_timing_payload(string $route, string $from = '', string $to = '
         return $payload;
     } catch (Throwable $e) {
         @unlink($cookieFile);
+        if (function_exists('tc_log_server_error')) {
+            tc_log_server_error('mtc-timing', $e->getMessage());
+        } else {
+            @error_log('[mtc-timing] ' . $e->getMessage());
+        }
         if (is_file($cacheFile)) {
             $rawCache = file_get_contents($cacheFile);
             $decoded = is_string($rawCache) ? json_decode($rawCache, true) : null;
             if (is_array($decoded) && !empty($decoded['timings'])) {
                 $decoded['http_code'] = 200;
                 $decoded['stale_fallback'] = true;
-                $decoded['upstream_error'] = $e->getMessage();
+                $decoded['error_code'] = 'MTC_UPSTREAM_UNAVAILABLE';
+                $decoded['upstream_error'] = 'Upstream schedule service temporarily unavailable';
                 return $decoded;
             }
         }
-        return ['http_code' => 503, 'status' => 'error', 'message' => 'MTC live timing service is currently unreachable.'];
+        return [
+            'http_code' => 503,
+            'status' => 'error',
+            'error_code' => 'MTC_UPSTREAM_UNAVAILABLE',
+            'message' => 'MTC live timing service is currently unreachable.'
+        ];
     }
 }
 

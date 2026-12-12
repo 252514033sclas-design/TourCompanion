@@ -879,6 +879,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun fetchRemoteRecentQueries(userId: Long): List<Pair<String, String>> {
+        val authToken = Session.authToken(this)
+        if (authToken.isBlank()) return emptyList()
         return runCatching {
             val client = OkHttpClient.Builder()
                 .connectTimeout(5, TimeUnit.SECONDS)
@@ -891,6 +893,7 @@ class MainActivity : AppCompatActivity() {
                 .toRequestBody("application/json; charset=utf-8".toMediaType())
             val req = Request.Builder()
                 .url(AppConfig.RECENT_QUERIES_URL)
+                .header("Authorization", "Bearer $authToken")
                 .post(body)
                 .build()
             client.newCall(req).execute().use { resp ->

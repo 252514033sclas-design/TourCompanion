@@ -458,7 +458,8 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         editor.apply()
 
         val userId = Session.userId(this)
-        if (Session.isLoggedIn(this) && userId > 0L) {
+        val authToken = Session.authToken(this)
+        if (Session.isLoggedIn(this) && userId > 0L && authToken.isNotBlank()) {
             lifecycleScope.launch(Dispatchers.IO) {
                 runCatching {
                     val client = OkHttpClient.Builder()
@@ -473,6 +474,7 @@ class AskSemmozhiActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         .toRequestBody("application/json; charset=utf-8".toMediaType())
                     val req = Request.Builder()
                         .url(AppConfig.RECENT_QUERIES_URL)
+                        .header("Authorization", "Bearer $authToken")
                         .post(body)
                         .build()
                     client.newCall(req).execute().close()

@@ -7,6 +7,8 @@ import org.json.JSONObject
 
 class UserRepository(context: android.content.Context) {
 
+    private val appContext = context.applicationContext
+
     sealed class Result {
         data class Success(val user: User) : Result()
         data class Failure(@StringRes val message: Int) : Result()
@@ -65,6 +67,11 @@ class UserRepository(context: android.content.Context) {
             return@withContext Result.Failure(
                 R.string.auth_error_generic
             )
+        }
+
+        val token = response.optString("token", "")
+        if (token.isNotBlank()) {
+            Session.saveToken(appContext, token)
         }
 
         Result.Success(
@@ -126,6 +133,11 @@ class UserRepository(context: android.content.Context) {
             )
         }
 
+        val token = response.optString("token", "")
+        if (token.isNotBlank()) {
+            Session.saveToken(appContext, token)
+        }
+
         Result.Success(
             User(
                 userId,
@@ -139,7 +151,9 @@ class UserRepository(context: android.content.Context) {
 
     suspend fun getProfile(userId: Long): User? = withContext(Dispatchers.IO) {
         if (userId <= 0L) return@withContext null
-        val response = api.getProfile(userId) ?: return@withContext null
+        val token = Session.authToken(appContext)
+        if (token.isBlank()) return@withContext null
+        val response = api.getProfile(userId, token) ?: return@withContext null
         if (response.optString("status") != "ok") return@withContext null
         val userObject = response.optJSONObject("user") ?: return@withContext null
 

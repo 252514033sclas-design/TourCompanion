@@ -3,95 +3,85 @@
 header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../auth_token.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
-
     echo json_encode([
         "status" => "error",
         "message" => "Only POST requests are allowed"
     ]);
+    exit;
+}
 
+$authUser = authenticate_user_from_token($conn, null);
+if ($authUser === null) {
+    http_response_code(401);
+    echo json_encode([
+        "status" => "error",
+        "error_code" => "UNAUTHORIZED",
+        "message" => "Authentication required"
+    ]);
     exit;
 }
 
 $input = json_decode(file_get_contents("php://input"), true);
+if (!is_array($input)) {
+    $input = [];
+}
 
-$userId = (int)($input['user_id'] ?? 0);
-$status = trim($input['status'] ?? 'safe');
-
-if ($userId <= 0) {
-    http_response_code(400);
-
+if (isset($input['user_id']) && (int)$input['user_id'] > 0 && (int)$input['user_id'] !== (int)$authUser['id']) {
+    http_response_code(403);
     echo json_encode([
         "status" => "error",
-        "message" => "Valid user_id is required"
+        "error_code" => "FORBIDDEN",
+        "message" => "Forbidden: user_id does not match authenticated user"
     ]);
-
     exit;
 }
 
-$allowedStatuses = [
-    "safe",
-    "need_help"
-];
+$userId = (int)$authUser['id'];
+$status = trim((string)($input['status'] ?? 'safe'));
 
+$allowedStatuses = ["safe", "need_help"];
 if (!in_array($status, $allowedStatuses, true)) {
     http_response_code(400);
-
     echo json_encode([
         "status" => "error",
         "message" => "Invalid safety status"
     ]);
-
     exit;
 }
-
-$userCheck = $conn->prepare(
-    "SELECT id FROM users WHERE id = ? LIMIT 1"
-);
-
-$userCheck->bind_param("i", $userId);
-$userCheck->execute();
-
-$userResult = $userCheck->get_result();
-
-if ($userResult->num_rows === 0) {
-    $userCheck->close();
-
-    http_response_code(404);
-
-    echo json_encode([
-        "status" => "error",
-        "message" => "User not found"
-    ]);
-
-    exit;
-}
-
-$userCheck->close();
 
 $stmt = $conn->prepare(
     "INSERT INTO safety_checkins (user_id, status)
      VALUES (?, ?)"
 );
+if (!$stmt) {
+    tc_log_server_error('safety-checkin', 'Prepare failed: ' . $conn->error);
+    http_response_code(500);
+    echo json_encode([
+        "status" => "error",
+        "error_code" => "CHECKIN_PREPARE_ERROR",
+        "message" => "Unable to save safety check-in"
+    ]);
+    exit;
+}
 
 $stmt->bind_param("is", $userId, $status);
 
 if ($stmt->execute()) {
-
     echo json_encode([
         "status" => "ok",
         "message" => "Safety check-in saved successfully",
         "checkin_id" => $stmt->insert_id
     ]);
-
 } else {
-
+    tc_log_server_error('safety-checkin', 'Execute failed: ' . $stmt->error);
     http_response_code(500);
-
     echo json_encode([
         "status" => "error",
+        "error_code" => "CHECKIN_SAVE_ERROR",
         "message" => "Unable to save safety check-in"
     ]);
 }

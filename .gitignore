@@ -31,4 +31,5 @@ fine_tuning.ps1
 # Scraped raw HTML snapshots & logs
 backend/scrapers/snapshots/
 backend/scrapers/logs/
+backend/logs/
 backend/config_secrets.php

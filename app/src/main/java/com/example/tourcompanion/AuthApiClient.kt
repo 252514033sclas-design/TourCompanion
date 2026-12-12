@@ -132,7 +132,8 @@ class AuthApiClient {
     }
 
     suspend fun getProfile(
-        userId: Long
+        userId: Long,
+        authToken: String? = null
     ): JSONObject? = withContext(Dispatchers.IO) {
 
         try {
@@ -144,10 +145,13 @@ class AuthApiClient {
                 "PROFILE: sending request to ${baseUrl}profile.php"
             )
 
-            val request = Request.Builder()
+            val reqBuilder = Request.Builder()
                 .url(baseUrl + "profile.php")
                 .post(json.toString().toRequestBody(jsonType))
-                .build()
+            if (!authToken.isNullOrBlank()) {
+                reqBuilder.header("Authorization", "Bearer ${authToken.trim()}")
+            }
+            val request = reqBuilder.build()
 
             client.newCall(request).execute().use { response ->
 

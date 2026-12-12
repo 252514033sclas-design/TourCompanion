@@ -8,6 +8,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../auth_token.php';
+
+$authUser = authenticate_user_from_token($conn, null);
+if ($authUser === null) {
+    http_response_code(401);
+    echo json_encode([
+        'status' => 'error',
+        'error_code' => 'UNAUTHORIZED',
+        'message' => 'Authentication required',
+    ]);
+    exit;
+}
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $input = [];
@@ -18,21 +30,23 @@ if ($method === 'POST') {
     }
 }
 
-$userId = (int)($input['user_id'] ?? $_GET['user_id'] ?? 0);
+$suppliedUserId = isset($input['user_id']) ? (int)$input['user_id'] : (isset($_GET['user_id']) ? (int)$_GET['user_id'] : 0);
+if ($suppliedUserId > 0 && $suppliedUserId !== (int)$authUser['id']) {
+    http_response_code(403);
+    echo json_encode([
+        'status' => 'error',
+        'error_code' => 'FORBIDDEN',
+        'message' => 'Forbidden: user_id does not match authenticated user',
+    ]);
+    exit;
+}
+
+$userId = (int)$authUser['id'];
 $limit = (int)($input['limit'] ?? $_GET['limit'] ?? 3);
 if ($limit <= 0) {
     $limit = 3;
 } elseif ($limit > 10) {
     $limit = 10;
-}
-
-if ($userId <= 0) {
-    http_response_code(400);
-    echo json_encode([
-        'status' => 'error',
-        'message' => 'Valid user_id is required',
-    ]);
-    exit;
 }
 
 // Optional write mode: log locally-answered queries so App & Web share the exact same recent list
@@ -79,10 +93,12 @@ $stmt = $conn->prepare(
 );
 
 if (!$stmt) {
+    tc_log_server_error('recent-queries', 'Prepare failed: ' . $conn->error);
     http_response_code(500);
     echo json_encode([
         'status' => 'error',
-        'message' => 'Failed to prepare query',
+        'error_code' => 'RECENT_QUERIES_ERROR',
+        'message' => 'Failed to load recent queries',
     ]);
     exit;
 }

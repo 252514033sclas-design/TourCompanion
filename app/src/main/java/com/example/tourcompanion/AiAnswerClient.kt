@@ -88,7 +88,8 @@ class AiAnswerClient(
         userId: Long = 0L,
         userLat: Double? = null,
         userLon: Double? = null,
-        conversationHistory: List<ConversationMessage> = emptyList()
+        conversationHistory: List<ConversationMessage> = emptyList(),
+        authToken: String? = null
     ): BackendAnswer? = withContext(Dispatchers.IO) {
         if (!isConfigured) return@withContext null
 
@@ -106,10 +107,13 @@ class AiAnswerClient(
 
             Log.d("AiAnswerClient", "ASK: sending question '$trimmed' (user_id=$userId) to $endpoint")
 
-            val request = Request.Builder()
+            val reqBuilder = Request.Builder()
                 .url(endpoint)
                 .post(bodyJson.toString().toRequestBody(jsonType))
-                .build()
+            if (!authToken.isNullOrBlank()) {
+                reqBuilder.header("Authorization", "Bearer ${authToken.trim()}")
+            }
+            val request = reqBuilder.build()
 
             client.newCall(request).execute().use { response ->
                 Log.d("AiAnswerClient", "ASK: HTTP ${response.code}")
