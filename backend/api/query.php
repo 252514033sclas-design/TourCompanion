@@ -474,7 +474,7 @@ foreach ($englishRouteCues as $cue) {
         $hasEnglishRoute = true; break;
     }
 }
-if (!$hasEnglishRoute && preg_match('/^[a-z0-9.\s]{2,35}\s+to\s+[a-z0-9.\s]{2,35}\??$/i', $cleanQ) && !preg_match('/\b(?:want|need|how|best|where|timings?|open|entry)\b/i', $cleanQ)) {
+if (!$hasEnglishRoute && preg_match('/^[a-z0-9.\s]{2,35}\s+to\s+[a-z0-9.\s]{2,35}\??$/i', $cleanQ) && !preg_match('/\b(?:want|need|how|best|where|timings?|open|entry|nearest)\b/i', $cleanQ)) {
     $hasEnglishRoute = true;
 }
 $hasTaRoute = preg_match('/(?:எப்படி\s*(?:செல்வது|போவது|போகணும்|சென்று)|பஸ்\s*எங்கே|வழி)/u', $question) === 1;
