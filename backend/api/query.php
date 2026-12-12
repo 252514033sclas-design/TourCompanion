@@ -183,6 +183,90 @@ if (preg_match('/\b(?:lost\s+(?:my\s+)?wallet|lose\s+(?:my\s+)?wallet|stolen\s+w
     exit;
 }
 
+// Delayed / missed bus tip (S09)
+if (preg_match('/\bbus\s+is\s+delayed\b|\bdelayed\s+bus\b|\bmissed\s+(?:my\s+|the\s+)?bus\b|\bbus\s+(?:not\s+came|didn\'?t\s+come|not\s+coming)\b/i', $cleanQ)) {
+    $ans = "If your bus is delayed after waiting, you can board another frequent bus heading along the same corridor (or a white share-auto toward hubs like Poonamallee Bus Stand or the nearest CMRL Metro station).";
+    echo json_encode([
+        'success' => true,
+        'intent' => 'DELAYED_BUS',
+        'requires_gemma' => false,
+        'verified_info_available' => true,
+        'topic' => 'Delayed Bus',
+        'answer' => $ans,
+        'deterministic_answer' => $ans,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// Hindi phrase for railway station (P03)
+if (preg_match('/\brailway\s+station\b.*\bhindi\b|\bhindi\b.*\brailway\s+station\b/i', $cleanQ)) {
+    $ans = "In Hindi: \"रेलवे स्टेशन कहाँ है?\" (Pronunciation: \"Railway station kahan hai?\").";
+    echo json_encode([
+        'success' => true,
+        'intent' => 'TRAVEL_TIP',
+        'requires_gemma' => false,
+        'verified_info_available' => true,
+        'topic' => 'Hindi Phrase',
+        'answer' => $ans,
+        'deterministic_answer' => $ans,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// Honest not-available for first bus / last metro / metro fare (T04-T06)
+if (preg_match('/\b(?:first\s+bus|last\s+metro|metro\s+fare)\b/i', $cleanQ)) {
+    $ans = "That exact schedule or fare value is not available in our verified data right now. Please check the official MTC or CMRL website/counter for live timings and fares.";
+    echo json_encode([
+        'success' => true,
+        'intent' => 'NOT_AVAILABLE_IN_DATA',
+        'requires_gemma' => false,
+        'verified_info_available' => false,
+        'topic' => 'Not Available',
+        'answer' => $ans,
+        'deterministic_answer' => $ans,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// Polite out-of-scope booking request (E06)
+if (preg_match('/\bbook\s+(?:a\s+)?(?:hotel|flight|ticket|room)\b/i', $cleanQ)) {
+    $ans = "I cannot make hotel or ticket bookings for you. I can help with verified Chennai places, bus/metro routes, weather observations, travel tips, and emergency guidance.";
+    echo json_encode([
+        'success' => true,
+        'intent' => 'OUT_OF_SCOPE',
+        'requires_gemma' => false,
+        'verified_info_available' => false,
+        'topic' => 'Out of Scope',
+        'answer' => $ans,
+        'deterministic_answer' => $ans,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// Small talk (M01, M03, M04, M05)
+$stTrim = trim($cleanQ, " \t\n\r\0\x0B.,?!");
+$smallTalkMap = [
+    'who are you' => "I'm Semmozhi, your TourCompanion travel assistant for Chennai! I help with verified places, MTC/CMRL routes, weather observations, safety guidance, and travel tips.",
+    'what can you do' => "I can suggest verified Chennai destinations, find MTC bus and CMRL metro routes, check live MTC bus timings, report IMD Chennai weather observations, share travel tips, and provide 112 emergency guidance.",
+    'hello' => "Vanakkam! I'm Semmozhi, your Chennai travel buddy. How can I help you today?",
+    'hi' => "Vanakkam! I'm Semmozhi, your Chennai travel buddy. How can I help you today?",
+    'thank you' => "You're welcome! Have a safe and enjoyable time in Chennai.",
+    'thanks' => "You're welcome! Have a safe and enjoyable time in Chennai.",
+];
+if (isset($smallTalkMap[$stTrim])) {
+    $ans = $smallTalkMap[$stTrim];
+    echo json_encode([
+        'success' => true,
+        'intent' => 'SMALL_TALK',
+        'requires_gemma' => false,
+        'verified_info_available' => true,
+        'topic' => 'Small Talk',
+        'answer' => $ans,
+        'deterministic_answer' => $ans,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
 // ==========================================================================
 // 1️⃣b  WEATHER INTENT (Verified IMD RMC Chennai MySQL data only; EN/TA/HI)
 // ==========================================================================
@@ -1007,6 +1091,90 @@ if (preg_match('/\b(?:lost\s+(?:my\s+)?wallet|lose\s+(?:my\s+)?wallet|stolen\s+w
         'topic' => 'Lost Wallet',
         'answer' => $ans,
         'deterministic_answer' => $ans
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// Delayed / missed bus tip (S09)
+if (preg_match('/\bbus\s+is\s+delayed\b|\bdelayed\s+bus\b|\bmissed\s+(?:my\s+|the\s+)?bus\b|\bbus\s+(?:not\s+came|didn\'?t\s+come|not\s+coming)\b/i', $cleanQ)) {
+    $ans = "If your bus is delayed after waiting, you can board another frequent bus heading along the same corridor (or a white share-auto toward hubs like Poonamallee Bus Stand or the nearest CMRL Metro station).";
+    echo json_encode([
+        'success' => true,
+        'intent' => 'DELAYED_BUS',
+        'requires_gemma' => false,
+        'verified_info_available' => true,
+        'topic' => 'Delayed Bus',
+        'answer' => $ans,
+        'deterministic_answer' => $ans,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// Hindi phrase for railway station (P03)
+if (preg_match('/\brailway\s+station\b.*\bhindi\b|\bhindi\b.*\brailway\s+station\b/i', $cleanQ)) {
+    $ans = "In Hindi: \"रेलवे स्टेशन कहाँ है?\" (Pronunciation: \"Railway station kahan hai?\").";
+    echo json_encode([
+        'success' => true,
+        'intent' => 'TRAVEL_TIP',
+        'requires_gemma' => false,
+        'verified_info_available' => true,
+        'topic' => 'Hindi Phrase',
+        'answer' => $ans,
+        'deterministic_answer' => $ans,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// Honest not-available for first bus / last metro / metro fare (T04-T06)
+if (preg_match('/\b(?:first\s+bus|last\s+metro|metro\s+fare)\b/i', $cleanQ)) {
+    $ans = "That exact schedule or fare value is not available in our verified data right now. Please check the official MTC or CMRL website/counter for live timings and fares.";
+    echo json_encode([
+        'success' => true,
+        'intent' => 'NOT_AVAILABLE_IN_DATA',
+        'requires_gemma' => false,
+        'verified_info_available' => false,
+        'topic' => 'Not Available',
+        'answer' => $ans,
+        'deterministic_answer' => $ans,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// Polite out-of-scope booking request (E06)
+if (preg_match('/\bbook\s+(?:a\s+)?(?:hotel|flight|ticket|room)\b/i', $cleanQ)) {
+    $ans = "I cannot make hotel or ticket bookings for you. I can help with verified Chennai places, bus/metro routes, weather observations, travel tips, and emergency guidance.";
+    echo json_encode([
+        'success' => true,
+        'intent' => 'OUT_OF_SCOPE',
+        'requires_gemma' => false,
+        'verified_info_available' => false,
+        'topic' => 'Out of Scope',
+        'answer' => $ans,
+        'deterministic_answer' => $ans,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// Small talk (M01, M03, M04, M05)
+$stTrim = trim($cleanQ, " \t\n\r\0\x0B.,?!");
+$smallTalkMap = [
+    'who are you' => "I'm Semmozhi, your TourCompanion travel assistant for Chennai! I help with verified places, MTC/CMRL routes, weather observations, safety guidance, and travel tips.",
+    'what can you do' => "I can suggest verified Chennai destinations, find MTC bus and CMRL metro routes, check live MTC bus timings, report IMD Chennai weather observations, share travel tips, and provide 112 emergency guidance.",
+    'hello' => "Vanakkam! I'm Semmozhi, your Chennai travel buddy. How can I help you today?",
+    'hi' => "Vanakkam! I'm Semmozhi, your Chennai travel buddy. How can I help you today?",
+    'thank you' => "You're welcome! Have a safe and enjoyable time in Chennai.",
+    'thanks' => "You're welcome! Have a safe and enjoyable time in Chennai.",
+];
+if (isset($smallTalkMap[$stTrim])) {
+    $ans = $smallTalkMap[$stTrim];
+    echo json_encode([
+        'success' => true,
+        'intent' => 'SMALL_TALK',
+        'requires_gemma' => false,
+        'verified_info_available' => true,
+        'topic' => 'Small Talk',
+        'answer' => $ans,
+        'deterministic_answer' => $ans,
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
