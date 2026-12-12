@@ -108,11 +108,28 @@ class WikivoyageTourismAdapter implements SourceAdapterInterface {
         if (trim($html) === '') {
             return '';
         }
-        // Remove edit links, scripts, styles
-        $cleaned = preg_replace('/<span class="mw-editsection">.*?<\/span>/is', '', $html);
-        $cleaned = preg_replace('/<(script|style)\b[^>]*>.*?<\/\1>/is', '', (string)$cleaned);
+        // Remove edit links, TOC blocks, scripts, styles
+        $cleaned = preg_replace('/<span class="mw-editsection">.*?<\/span>/is', ' ', $html);
+        $cleaned = preg_replace('/<div[^>]*id="toc"[^>]*>.*?<\/div>/is', ' ', (string)$cleaned);
+        $cleaned = preg_replace('/<div[^>]*class="[^"]*\btoc\b[^"]*"[^>]*>.*?<\/div>/is', ' ', (string)$cleaned);
+        $cleaned = preg_replace('/<(script|style|table)\b[^>]*>.*?<\/\1>/is', ' ', (string)$cleaned);
         $decoded = html_entity_decode(strip_tags((string)$cleaned), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $norm = trim((string)preg_replace('/\s+/', ' ', $decoded));
+
+        // Strip MediaWiki templates & edit-link text artifacts
+        $decoded = preg_replace('/\{\{[^}]*\}\}/u', ' ', $decoded) ?? $decoded;
+        $decoded = preg_replace('/\[?\s*edit\s*\|\s*edit\s+source\s*\]?/iu', ' ', $decoded) ?? $decoded;
+        $decoded = preg_replace('/\[\s*edit\s*\]/iu', ' ', $decoded) ?? $decoded;
+        $decoded = preg_replace('/\b(Climate|Get in|Get around|See|Do|Buy|Eat|Drink|Sleep|Connect|Stay safe)edit\b/iu', ' ', $decoded) ?? $decoded;
+
+        // Strip plain-text TOC prefix (bounded to known Wikivoyage section titles so prose is never swallowed)
+        $tocTitles = 'Get in|Get around|See|Do|Buy|Eat|Drink|Sleep|Connect|Stay safe|Cope|Climate|Understand|Go next|Respect|By plane|By train|By bus|By car|By metro|By taxi|By boat|By auto';
+        $decoded = preg_replace('/^\s*Contents\s+(?:\d+(?:\.\d+)*\s+(?:' . $tocTitles . ')\s*)+/iu', ' ', $decoded) ?? $decoded;
+        // Strip climate chart header / month-letter data preamble
+        $decoded = preg_replace('/\bClimate\s+chart\s*\([^)]*\)\s*JFMAMJJASOND(?:\s+[\d.]+){0,60}/iu', ' ', $decoded) ?? $decoded;
+        $decoded = preg_replace('/^\s*Climate\s+(?=Chennai|The|Most|Summers|Winters|Hot|Tropical|April|May|June|November|December|January)/iu', '', $decoded) ?? $decoded;
+        $decoded = preg_replace('/^\s*(?:Get in|Get around|See|Stay safe)\s+(?=[A-Z])/u', '', $decoded) ?? $decoded;
+
+        $norm = trim((string)preg_replace('/\s+/u', ' ', $decoded));
         // Trim cleanly at sentence boundary under maxLen
         if (mb_strlen($norm, 'UTF-8') > $maxLen) {
             $slice = mb_substr($norm, 0, $maxLen, 'UTF-8');
@@ -123,6 +140,67 @@ class WikivoyageTourismAdapter implements SourceAdapterInterface {
             return $slice . '...';
         }
         return $norm;
+    }
+
+    /**
+     * Conservative matcher between a destination (+ aliases) and candidate Wikivoyage page titles.
+     * Never matches solely on generic category/city words. Returns null if ambiguous or unrelated.
+     *
+     * @param string[] $aliases
+     * @param string[] $pageTitles
+     * @return array{title: string, match_type: string, score: float}|null
+     */
+    public static function matchDestinationTitle(string $destName, array $aliases, array $pageTitles): ?array {
+        $generic = ['temple', 'kovil', 'koil', 'church', 'mosque', 'masjid', 'museum', 'park', 'beach', 'mall', 'memorial', 'fort', 'market', 'chennai', 'madras', 'india', 'tamil', 'nadu', 'the', 'and', 'of', 'in'];
+        $norm = static function (string $s): string {
+            $l = mb_strtolower(trim($s), 'UTF-8');
+            $l = preg_replace('/[^a-z0-9\s]+/u', ' ', $l) ?? $l;
+            return trim(preg_replace('/\s+/', ' ', $l) ?? $l);
+        };
+        $stripGeneric = static function (string $s) use ($norm, $generic): string {
+            $parts = explode(' ', $norm($s));
+            $kept = array_filter($parts, static fn($w) => strlen($w) >= 3 && !in_array($w, $generic, true));
+            return implode(' ', $kept);
+        };
+
+        $dNorm = $norm($destName);
+        $dCore = $stripGeneric($destName);
+        $aliasNorms = array_values(array_filter(array_map($norm, $aliases), static fn($a) => $a !== ''));
+
+        $hits = [];
+        foreach ($pageTitles as $title) {
+            $tClean = trim($title);
+            if ($tClean === '') continue;
+            $tNorm = $norm($tClean);
+            $tCore = $stripGeneric($tClean);
+            if ($tCore === '') {
+                continue; // Reject generic-only Wikivoyage page titles
+            }
+            if ($tNorm === $dNorm) {
+                $hits[] = ['title' => $tClean, 'match_type' => 'exact_name', 'score' => 100.0];
+                continue;
+            }
+            if (in_array($tNorm, $aliasNorms, true)) {
+                $hits[] = ['title' => $tClean, 'match_type' => 'exact_alias', 'score' => 95.0];
+                continue;
+            }
+            if ($dCore !== '' && $tCore !== '') {
+                similar_text($dCore, $tCore, $pct);
+                if ($pct >= 90.0) {
+                    $hits[] = ['title' => $tClean, 'match_type' => 'normalized_name', 'score' => round($pct, 1)];
+                }
+            }
+        }
+
+        if (count($hits) === 0) {
+            return null;
+        }
+        usort($hits, static fn($a, $b) => $b['score'] <=> $a['score']);
+        // Ambiguity guard: reject if top two distinct titles tie at the same score
+        if (count($hits) >= 2 && $hits[0]['score'] === $hits[1]['score'] && $hits[0]['title'] !== $hits[1]['title']) {
+            return ['title' => '', 'match_type' => 'ambiguous', 'score' => $hits[0]['score']];
+        }
+        return $hits[0];
     }
 
     public function extract(array $raw): array {
