@@ -1675,6 +1675,13 @@ $aliasSql  = "SELECT a.destination_id, d.name AS destination_name, a.alias, a.la
 $aliasRes  = $conn->query($aliasSql);
 $dbAliases = [];
 while ($aliasRes && $arow = $aliasRes->fetch_assoc()) $dbAliases[] = $arow;
+// Also include active destinations' own name_ta / name_hi columns so TA/HI names always match
+$taHiRes = $conn->query("SELECT id AS destination_id, name AS destination_name, name_ta, name_hi FROM destinations WHERE is_active = 1 AND listing_status = 'active'");
+while ($taHiRes && $th = $taHiRes->fetch_assoc()) {
+    if (!empty($th['name_ta'])) $dbAliases[] = ['destination_id' => $th['destination_id'], 'destination_name' => $th['destination_name'], 'alias' => $th['name_ta'], 'language' => 'ta'];
+    if (!empty($th['name_hi'])) $dbAliases[] = ['destination_id' => $th['destination_id'], 'destination_name' => $th['destination_name'], 'alias' => $th['name_hi'], 'language' => 'hi'];
+}
+usort($dbAliases, static fn($a, $b) => mb_strlen((string)$b['alias'], 'UTF-8') <=> mb_strlen((string)$a['alias'], 'UTF-8'));
 $aliasMatch = resolveAliasMatch($question, $dbAliases, $conn);
 // Guard: reject matches whose matched alias is purely a generic category/city word (EN/TA/HI)
 $genericCategoryWords = [
