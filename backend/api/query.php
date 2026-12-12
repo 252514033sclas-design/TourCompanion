@@ -1742,6 +1742,134 @@ if ($hasDistance) {
 }
 
 // ==========================================================================
+// 6️⃣b  CATEGORY LISTING ("Which beaches/temples/museums/parks are in Chennai?")
+// ==========================================================================
+if (preg_match('/\b(?:which|show me|list|what)\b.*\b(beaches|beach|temples|temple|museums|museum|parks|park|churches|church|mosques|mosque|malls|mall)\b.*\bchennai\b/i', $cleanQ, $cm)) {
+    $catWord = strtolower($cm[1]);
+    $catMap = [
+        'beach' => 'Beach', 'beaches' => 'Beach',
+        'temple' => 'Temple', 'temples' => 'Temple',
+        'museum' => 'Museum', 'museums' => 'Museum',
+        'park' => 'Park', 'parks' => 'Park',
+        'church' => 'Church', 'churches' => 'Church',
+        'mosque' => 'Mosque', 'mosques' => 'Mosque',
+        'mall' => 'Mall', 'malls' => 'Mall',
+    ];
+    $catLike = '%' . $catMap[$catWord] . '%';
+    $cSt = $conn->prepare("SELECT name, category FROM destinations WHERE is_active = 1 AND listing_status = 'active' AND category LIKE ? ORDER BY (verification_level = 'verified') DESC, name ASC");
+    $allMatches = [];
+    if ($cSt) {
+        $cSt->bind_param('s', $catLike);
+        $cSt->execute();
+        $cRes = $cSt->get_result();
+        while ($cr = $cRes->fetch_assoc()) $allMatches[] = $cr;
+        $cSt->close();
+    }
+    $shown = array_slice($allMatches, 0, 10);
+    $lines = ["Active {$catMap[$catWord]} places in Chennai:"];
+    foreach ($shown as $idx => $sm) {
+        $lines[] = ($idx + 1) . ". {$sm['name']}";
+    }
+    if (count($allMatches) > 10) {
+        $lines[] = "(Showing 10 of " . count($allMatches) . " active places — use Explore for the full list.)";
+    }
+    $ans = implode("\n", $lines);
+    echo json_encode([
+        'success' => true,
+        'intent' => 'CATEGORY_LIST',
+        'requires_gemma' => false,
+        'verified_info_available' => !empty($shown),
+        'topic' => $catMap[$catWord] . ' in Chennai',
+        'answer' => $ans,
+        'deterministic_answer' => $ans,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// ==========================================================================
+// 6️⃣c  NEARBY MALLS ("Malls near X") & NEAREST PLACES ("Nearest places to X")
+// ==========================================================================
+$isMallsNear = (bool)preg_match('/\bmalls?\s+near\b|\bwhich\s+malls?\s+(?:are\s+)?near\b/i', $cleanQ);
+$isNearestPlaces = (bool)preg_match('/\bnearest\s+places?\s+to\b/i', $cleanQ);
+if ($isMallsNear || $isNearestPlaces) {
+    $anchorSql = "SELECT id, name, latitude, longitude FROM destinations WHERE is_active = 1 AND listing_status = 'active' AND latitude IS NOT NULL AND longitude IS NOT NULL";
+    $aRes = $conn->query($anchorSql);
+    $allAct = [];
+    while ($aRes && $ar = $aRes->fetch_assoc()) $allAct[] = $ar;
+
+    $anchor = null;
+    foreach ($allAct as $ar) {
+        $nmLow = strtolower($ar['name']);
+        $shortLow = strtolower(preg_replace('/^(?:arulmigu|sri)\s+/i', '', $ar['name']) ?? $ar['name']);
+        if (strpos($cleanQ, $nmLow) !== false || (strlen($shortLow) >= 5 && strpos($cleanQ, $shortLow) !== false) || strpos($cleanQ, strtolower(explode(' ', $shortLow)[0])) !== false && strlen(explode(' ', $shortLow)[0]) >= 6) {
+            $anchor = $ar;
+            break;
+        }
+    }
+    if ($anchor !== null) {
+        $aId = (int)$anchor['id'];
+        if ($isMallsNear) {
+            $mSt = $conn->prepare(
+                "SELECT m.mall_name, m.distance_km
+                 FROM destination_nearby_malls m
+                 JOIN destinations dm ON dm.id = m.mall_destination_id AND dm.is_active = 1 AND dm.listing_status = 'active'
+                 WHERE m.destination_id = ?
+                 ORDER BY m.rank_order ASC LIMIT 3"
+            );
+            $mList = [];
+            if ($mSt) {
+                $mSt->bind_param('i', $aId);
+                $mSt->execute();
+                $mRes = $mSt->get_result();
+                while ($mr = $mRes->fetch_assoc()) {
+                    $mList[] = sprintf("• %s (~%.2f km straight-line)", $mr['mall_name'], (float)$mr['distance_km']);
+                }
+                $mSt->close();
+            }
+            $ans = !empty($mList)
+                ? "Active malls near {$anchor['name']} (straight-line distance):\n" . implode("\n", $mList)
+                : "No active shopping malls found within 15 km of {$anchor['name']}.";
+            echo json_encode([
+                'success' => true,
+                'intent' => 'NEARBY_MALLS',
+                'requires_gemma' => false,
+                'verified_info_available' => !empty($mList),
+                'topic' => $anchor['name'],
+                'answer' => $ans,
+                'deterministic_answer' => $ans,
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            exit;
+        } else {
+            $dists = [];
+            foreach ($allAct as $other) {
+                if ((int)$other['id'] === $aId) continue;
+                $dLat = deg2rad((float)$other['latitude'] - (float)$anchor['latitude']);
+                $dLon = deg2rad((float)$other['longitude'] - (float)$anchor['longitude']);
+                $a = sin($dLat / 2) ** 2 + cos(deg2rad((float)$anchor['latitude'])) * cos(deg2rad((float)$other['latitude'])) * sin($dLon / 2) ** 2;
+                $km = 6371.0 * 2 * atan2(sqrt($a), sqrt(max(0.0, 1.0 - $a)));
+                $dists[] = ['name' => $other['name'], 'km' => $km];
+            }
+            usort($dists, static fn($x, $y) => $x['km'] <=> $y['km']);
+            $lines = ["Nearest active places to {$anchor['name']} (straight-line distance):"];
+            foreach (array_slice($dists, 0, 5) as $np) {
+                $lines[] = sprintf("• %s (~%.2f km straight-line)", $np['name'], $np['km']);
+            }
+            $ans = implode("\n", $lines);
+            echo json_encode([
+                'success' => true,
+                'intent' => 'NEARBY_PLACES',
+                'requires_gemma' => false,
+                'verified_info_available' => true,
+                'topic' => $anchor['name'],
+                'answer' => $ans,
+                'deterministic_answer' => $ans,
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+    }
+}
+
+// ==========================================================================
 // 7️⃣  DESTINATION_QUERY
 // ==========================================================================
 $matchedDestId = null;
