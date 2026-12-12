@@ -1701,11 +1701,85 @@ if ($matchedDestId === null) {
 }
 
 if ($matchedDestId !== null) {
-    $st = $conn->prepare("SELECT name, overview, timings, entry_fee, things_to_do, safety_tips FROM destinations WHERE id = ? AND is_active = 1");
+    $st = $conn->prepare("SELECT name, category, area, overview, timings, entry_fee, nearest_metro, nearest_bus_stop, things_to_do, safety_tips, verification_level, timings_status, entry_fee_status, overview_source, overview_licence, source_url, verified_on FROM destinations WHERE id = ? AND is_active = 1");
     $st->bind_param('i', $matchedDestId);
     $st->execute();
     $row = $st->get_result()->fetch_assoc();
     $st->close();
+
+    // Load computed nearby malls (straight-line km)
+    $nearbyMalls = [];
+    $mSt = $conn->prepare("SELECT mall_name, distance_km FROM destination_nearby_malls WHERE destination_id = ? ORDER BY rank_order ASC LIMIT 3");
+    if ($mSt) {
+        $mSt->bind_param('i', $matchedDestId);
+        if ($mSt->execute()) {
+            $mRes = $mSt->get_result();
+            while ($mr = $mRes->fetch_assoc()) {
+                $nearbyMalls[] = [
+                    'name' => (string)$mr['mall_name'],
+                    'distance_km' => (float)$mr['distance_km'],
+                ];
+            }
+        }
+        $mSt->close();
+    }
+
+    // For 'collected' tier places, answer strictly with known DB facts and never invent timings/fees.
+    if ($row && ($row['verification_level'] ?? 'verified') === 'collected') {
+        $lines = [];
+        $head = (string)$row['name'];
+        if (!empty($row['category'])) $head .= " ({$row['category']})";
+        if (!empty($row['area'])) $head .= " — {$row['area']}";
+        $lines[] = $head . " [Collected data]";
+        if (!empty($row['overview'])) {
+            $lines[] = (string)$row['overview'];
+        }
+        if (!empty($row['nearest_metro'])) {
+            $lines[] = "• Nearest Metro: {$row['nearest_metro']}";
+        }
+        if (!empty($row['nearest_bus_stop'])) {
+            $lines[] = "• Nearest MTC Bus Stop: {$row['nearest_bus_stop']}";
+        }
+        if (!empty($nearbyMalls)) {
+            $mList = array_map(static fn($m) => sprintf('%s (~%.2f km straight-line)', $m['name'], $m['distance_km']), $nearbyMalls);
+            $lines[] = "• Nearby Malls: " . implode(', ', $mList);
+        }
+        if (($row['timings_status'] ?? 'not_verified') !== 'verified' || ($row['entry_fee_status'] ?? 'not_verified') !== 'verified') {
+            $lines[] = "Timings and entry fee are not verified for this place; please check the official source.";
+        } else {
+            if (!empty($row['timings'])) $lines[] = "• Timings: {$row['timings']}";
+            if (!empty($row['entry_fee'])) $lines[] = "• Entry Fee: {$row['entry_fee']}";
+        }
+        $srcLabel = trim((string)($row['overview_source'] ?? 'Wikidata')) . (!empty($row['overview_licence']) ? " ({$row['overview_licence']})" : '');
+        $asOf = !empty($row['verified_on']) ? date('d M Y', strtotime((string)$row['verified_on'])) : date('d M Y');
+        $lines[] = "Source: {$srcLabel}, as of {$asOf}.";
+        $detAns = implode("\n", $lines);
+
+        echo json_encode([
+            'success'                 => true,
+            'intent'                  => 'DESTINATION_QUERY',
+            'requires_gemma'          => false,
+            'verified_info_available' => true,
+            'verification_level'      => 'collected',
+            'timings_status'          => $row['timings_status'] ?? 'not_verified',
+            'entry_fee_status'        => $row['entry_fee_status'] ?? 'not_verified',
+            'topic'                   => (string)$row['name'],
+            'verified_facts'          => [
+                'name'             => $row['name'],
+                'category'         => $row['category'],
+                'area'             => $row['area'],
+                'overview'         => $row['overview'],
+                'nearest_metro'    => $row['nearest_metro'],
+                'nearest_bus_stop' => $row['nearest_bus_stop'],
+                'nearby_malls'     => $nearbyMalls,
+                'timings'          => null,
+                'entry_fee'        => null,
+            ],
+            'answer'                  => $detAns,
+            'deterministic_answer'    => $detAns,
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
 
     $facts = [];
     if ($row) {

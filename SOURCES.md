@@ -13,3 +13,8 @@
 - `CollectorRunner.php` enforces `CURLOPT_SSL_VERIFYPEER => true`, `CURLOPT_SSL_VERIFYHOST => 2`, and uses `C:\xampp\php\extras\ssl\cacert.pem` (or system CA bundle).
 - `MtcVerificationAdapter.php` and `backend/api/mtc-timing.php` use the project-specific `backend/certs/mtcbus-ca-bundle.pem` (which includes the Sectigo RSA Domain Validation Secure Server CA intermediate certificate missing from `mtcbus.tn.gov.in`'s TLS handshake) while keeping `CURLOPT_SSL_VERIFYPEER => true` and `CURLOPT_SSL_VERIFYHOST => 2`.
 - If `mtcbus.tn.gov.in` is unreachable, `mtc-timing.php` returns a graceful JSON fallback with the last cached schedule data.
+
+## Destination Coverage
+- **155 destinations (56 verified, 99 collected from Wikidata CC0)**.
+- Wikidata CC0 candidate discovery (`backend/expansion/run_expansion.php --discover`) uses one polite cached SPARQL query per category inside the Chennai metropolitan area (`30 km` radius).
+- OpenStreetMap bulk import was NOT used (ODbL share-alike not cleared).

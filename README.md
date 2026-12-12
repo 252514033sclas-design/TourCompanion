@@ -112,3 +112,9 @@ powershell -ExecutionPolicy Bypass -File backend\scrapers\setup_imd_scheduler.ps
 3. **Offline routing covers only the curated routes:** When the backend is unreachable, `OfflineTransitGraph` only routes between curated Chennai hubs and stops, not arbitrary stop pairs.
 4. **Cleartext HTTP on the LAN:** Local XAMPP development between the Android device/emulator and laptop uses `http://<LAN-IP>/tourcompanion/api/` over the local network (no TLS certificate on LAN).
 5. **Voice depends on device TTS:** Spoken responses in Ask Semmozhi rely on the Android device's / browser's installed Text-to-Speech engine and voice packs.
+
+## Destination Coverage
+- **155 destinations (56 verified, 99 collected from Wikidata CC0)**.
+- Existing 56 verified rows are untouched; new `collected` places keep `timings_status='not_verified'` and `entry_fee_status='not_verified'` until confirmed via `verify_top_places.csv`.
+- OpenStreetMap bulk import was intentionally NOT used because ODbL share-alike terms have not been cleared for merging into the CC0/curated database.
+- CLI: `php backend/expansion/run_expansion.php --discover|--promote-csv=PATH|--compute-fields|--export-top40|--import-verified=PATH`.

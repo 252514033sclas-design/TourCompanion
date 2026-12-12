@@ -202,7 +202,7 @@ export default function SettingsPage() {
         <Info className="w-5 h-5 text-teal-700 mt-0.5 shrink-0" />
         <div className="text-xs text-slate-600 space-y-1">
           <p className="font-semibold text-slate-800">TourCompanion (Semmozhi) • Web Edition</p>
-          <p>Connected to live MySQL `tour_companion` database (56 verified Chennai destinations, MTC/CMRL transit &amp; 112 safety guidance).</p>
+          <p>Connected to live MySQL `tour_companion` database (155 Chennai destinations — 56 verified, 99 collected — MTC/CMRL transit &amp; 112 safety guidance).</p>
         </div>
       </Card>
     </div>

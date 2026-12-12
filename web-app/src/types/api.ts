@@ -15,10 +15,21 @@ export interface AuthResponse {
   user?: User
 }
 
+export interface NearbyMall {
+  mall_destination_id: number
+  name: string
+  distance_km: number
+  distance_label: string
+}
+
 export interface Destination {
   id: number
   name: string
+  name_ta?: string | null
+  name_hi?: string | null
   city: string
+  district?: string
+  area?: string | null
   category: string
   latitude: number
   longitude: number
@@ -27,10 +38,20 @@ export interface Destination {
   timings?: string | null
   entry_fee?: string | null
   how_to_reach?: string | null
+  nearest_metro?: string | null
+  nearest_bus_stop?: string | null
   best_time_to_visit?: string | null
   things_to_do?: string | null
   safety_tips?: string | null
   nearby_attractions?: string | null
+  nearby_malls?: NearbyMall[]
+  source_url?: string | null
+  verified_on?: string | null
+  verification_level?: 'verified' | 'collected'
+  timings_status?: 'verified' | 'not_verified'
+  entry_fee_status?: 'verified' | 'not_verified'
+  overview_source?: string | null
+  overview_licence?: string | null
 }
 
 export interface DestinationAlias {

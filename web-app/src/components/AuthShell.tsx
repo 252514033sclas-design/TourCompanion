@@ -218,7 +218,7 @@ export default function AuthShell({
           <div className="relative z-10 space-y-4 my-auto py-5">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-black/25 backdrop-blur-sm px-3 py-1 text-xs font-semibold text-white border border-white/25">
               <MapPin className="w-3.5 h-3.5" />
-              56 Verified Chennai Destinations
+              Verified &amp; Collected Chennai Destinations
             </div>
             <h2 className="text-xl lg:text-2xl font-bold leading-snug text-white drop-shadow-xs">
               Explore Namma Chennai with verified local transit &amp; instant voice guidance.

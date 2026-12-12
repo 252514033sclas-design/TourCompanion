@@ -21,7 +21,7 @@ import { useAuth } from '../store/AuthContext'
 const navItems = [
   { to: '/', label: 'Home', icon: Home },
   { to: '/chat', label: 'Ask Semmozhi', icon: MessageSquare },
-  { to: '/explore', label: 'Explore (56)', icon: Compass },
+  { to: '/explore', label: 'Explore', icon: Compass },
   { to: '/tips', label: 'Travel Tips', icon: Lightbulb },
   { to: '/packing', label: 'Packing List', icon: Luggage },
   { to: '/safety', label: 'Safety & 112', icon: ShieldAlert },
