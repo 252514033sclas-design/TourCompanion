@@ -39,10 +39,10 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Setup Python 3.12 & openpyxl
         uses: actions/setup-python@v5
@@ -57,8 +57,13 @@ jobs:
       - name: Install Appium & UiAutomator2
         working-directory: tests/appium
         run: |
-          npm install --no-audit --no-fund
-          npx appium driver install uiautomator2
+          mkdir -p results
+          if ! (npm install --no-audit --no-fund && (npx appium driver list --installed 2>&1 | grep -q uiautomator2 || npx appium driver install uiautomator2)) > results/install.log 2>&1; then
+            LOG_TAIL=$(tail -n 25 results/install.log | tr '\r' ' ' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::notice title=install.log::$LOG_TAIL"
+            cat results/install.log
+            exit 1
+          fi
 
       - name: Check KVM hardware acceleration for Android Emulator
         id: kvm
