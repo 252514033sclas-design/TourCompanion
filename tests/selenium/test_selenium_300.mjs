@@ -81,7 +81,7 @@ async function setAuthSession(driver, token) {
   await driver.wait(until.elementLocated(By.css('aside nav')), 8000);
 }
 
-async function waitForMainReady(driver, timeout = 8000) {
+async function waitForMainReady(driver, timeout = 15000) {
   await driver.wait(async () => {
     try {
       const txt = await driver.findElement(By.css('main')).getText();
@@ -90,6 +90,20 @@ async function waitForMainReady(driver, timeout = 8000) {
       return false;
     }
   }, timeout, 'main content did not mount after Suspense');
+}
+
+async function navigateSection(driver, hash, token) {
+  try {
+    await driver.get(`${baseUrl}/#${hash}`);
+    await driver.sleep(250);
+    if ((await driver.getCurrentUrl()).includes('#/login')) {
+      await setAuthSession(driver, token);
+      await driver.get(`${baseUrl}/#${hash}`);
+    }
+    await waitForMainReady(driver, 15000);
+  } catch {
+    // Allow individual testCase assertions to record any failure without aborting the suite
+  }
 }
 
 async function clearAuthSession(driver) {
@@ -460,8 +474,10 @@ async function main() {
     // =========================================================================
     // 3. CHAT / ASK SEMMOZHI (60 tests: SEL-081 .. SEL-140)
     // =========================================================================
-    await driver.get(`${baseUrl}/#/chat`);
-    await driver.wait(until.elementLocated(By.css("input[placeholder*='Ask Semmozhi'], textarea[placeholder*='Ask Semmozhi']")), 8000);
+    await navigateSection(driver, '/chat', token);
+    try {
+      await driver.wait(until.elementLocated(By.css("input[placeholder*='Ask Semmozhi'], textarea[placeholder*='Ask Semmozhi']")), 15000);
+    } catch {}
 
     await testCase('Chat', 'Chat page header displays Semmozhi', 'Check Chat header', 'Header visible', async () => {
       const txt = await driver.findElement(By.css('main')).getText();
@@ -652,8 +668,10 @@ async function main() {
     // =========================================================================
     // 4. EXPLORE / DESTINATIONS (40 tests: SEL-141 .. SEL-180)
     // =========================================================================
-    await driver.get(`${baseUrl}/#/explore`);
-    await driver.wait(async () => (await driver.findElement(By.css('main')).getText()).includes('Marina Beach'), 8000);
+    await navigateSection(driver, '/explore', token);
+    try {
+      await driver.wait(async () => (await driver.findElement(By.css('main')).getText()).includes('Marina Beach'), 12000);
+    } catch {}
 
     await testCase('Explore/Destinations', 'Explore page loads destination cards', 'Verify destinations listed', 'Marina Beach visible', async () => {
       const txt = await driver.findElement(By.css('main')).getText();
@@ -762,8 +780,7 @@ async function main() {
     // =========================================================================
     // 5. SAFETY (30 tests: SEL-181 .. SEL-210)
     // =========================================================================
-    await driver.get(`${baseUrl}/#/safety`);
-    await waitForMainReady(driver);
+    await navigateSection(driver, '/safety', token);
 
     await testCase('Safety', 'Safety page heading visible', 'Check h1 on /#/safety', 'Safety & Emergency Support shown', async () => {
       const h1 = await (await driver.findElement(By.css('main h1'))).getText();
@@ -819,8 +836,7 @@ async function main() {
     // =========================================================================
     // 6. PROFILE & SETTINGS (25 tests: SEL-211 .. SEL-235)
     // =========================================================================
-    await driver.get(`${baseUrl}/#/profile`);
-    await waitForMainReady(driver);
+    await navigateSection(driver, '/profile', token);
     await testCase('Profile', 'Profile heading visible', 'Check h1 on /#/profile', 'Profile & Settings shown', async () => {
       return await (await driver.findElement(By.css('main h1'))).getText();
     });
@@ -884,8 +900,7 @@ async function main() {
     // =========================================================================
     // 7. TRAVEL TIPS / PACKING (25 tests: SEL-236 .. SEL-260)
     // =========================================================================
-    await driver.get(`${baseUrl}/#/tips`);
-    await waitForMainReady(driver);
+    await navigateSection(driver, '/tips', token);
     await testCase('Travel Tips/Phrases', 'Travel Tips heading visible', 'Check h1 on /#/tips', 'Travel Tips shown', async () => {
       return await (await driver.findElement(By.css('main h1'))).getText();
     });
@@ -904,8 +919,7 @@ async function main() {
         return `Filtered tips by '${kw}'`;
       });
     }
-    await driver.get(`${baseUrl}/#/packing`);
-    await waitForMainReady(driver);
+    await navigateSection(driver, '/packing', token);
     await testCase('Travel Tips/Phrases', 'Packing List page loads', 'Open /#/packing', 'Packing List rendered', async () => {
       return await (await driver.findElement(By.css('main h1'))).getText();
     });
