@@ -62,6 +62,7 @@ jobs:
           php backend/migrations/add_data_pipeline_tables.php
           php backend/migrations/add_auth_rate_limits_table.php
           php backend/migrations/add_destination_expansion_tables.php
+          php backend/migrations/add_destination_review_gate.php
 
       - name: Setup Node.js 20
         uses: actions/setup-node@v4

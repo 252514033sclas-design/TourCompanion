@@ -69,6 +69,8 @@ function mintToken() {
 
 async function setAuthSession(driver, token) {
   await driver.get(`${baseUrl}/#/login`);
+  await clearAuthSession(driver);
+  await driver.navigate().refresh();
   await driver.wait(until.elementLocated(By.css("input[type='email']")), 8000);
   await driver.executeScript(`
     localStorage.setItem('tc_token', arguments[0]);
@@ -704,7 +706,7 @@ async function main() {
     }
 
     // Open & verify details modal for 4 destinations (4 tests)
-    for (const destName of ['Marina Beach', 'Kapaleeshwarar', 'Fort St. George', 'Valluvar Kottam']) {
+    for (const destName of ['Marina Beach', 'Kapaleeshwarar', 'Fort St. George', 'Express Avenue']) {
       await testCase('Explore/Destinations', `Destination details modal: ${destName}`, `Open details for ${destName}`, 'Modal shows details and closes', async () => {
         const inp = await driver.findElement(By.css('main input'));
         await inp.clear();
