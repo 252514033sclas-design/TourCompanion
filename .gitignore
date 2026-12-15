@@ -33,3 +33,10 @@ backend/scrapers/snapshots/
 backend/scrapers/logs/
 backend/logs/
 backend/config_secrets.php
+tests/selenium/node_modules/
+tests/selenium/artifacts/
+tests/selenium/results/
+tests/appium/node_modules/
+tests/appium/artifacts/
+tests/security/artifacts/
+security-artifacts/
