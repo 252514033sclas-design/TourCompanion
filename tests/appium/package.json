@@ -1,0 +1,20 @@
+{
+  "name": "appium",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "appium": "^4.1.0",
+    "webdriverio": "^10.2.0"
+  },
+  "devDependencies": {
+    "appium-uiautomator2-driver": "^10.8.5"
+  }
+}

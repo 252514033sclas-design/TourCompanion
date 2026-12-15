@@ -1,0 +1,105 @@
+name: Appium Android 300-Test Suite
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  appium-300:
+    name: Appium 2 + UiAutomator2 Android 300-Test Suite
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle & Build Debug APK
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Python 3.12 & openpyxl
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install openpyxl
+        run: |
+          python -m pip install --upgrade pip
+          pip install openpyxl
+
+      - name: Install Appium & UiAutomator2
+        working-directory: tests/appium
+        run: |
+          npm install --no-audit --no-fund
+          npx appium driver install uiautomator2
+
+      - name: Check KVM hardware acceleration for Android Emulator
+        id: kvm
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No /dev/kvm on runner; Android emulator cannot boot."
+          fi
+
+      - name: Run Appium 300-test suite on Android Emulator
+        id: app300
+        if: steps.kvm.outputs.available == 'true'
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            nohup node tests/appium/node_modules/appium/index.js --address 127.0.0.1 --port 4723 > tests/appium/results/appium.log 2>&1 &
+            for i in $(seq 1 30); do
+              if curl -sf http://127.0.0.1:4723/status >/dev/null; then break; fi
+              sleep 1
+            done
+            node tests/appium/test_appium_300.mjs
+
+      - name: Generate Excel 300-test report
+        if: always() && hashFiles('tests/appium/results/appium-results.json') != ''
+        run: python tests/appium/generate_excel_report.py
+
+      - name: Upload appium-300-report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appium-300-report
+          retention-days: 7
+          path: |
+            security-artifacts/TourCompanion_Appium_300_Test_Report.xlsx
+            tests/appium/results/appium-results.json
+            tests/appium/results/screenshots/
+
+      - name: Fail if KVM unavailable or Appium tests failed
+        run: |
+          if [ "${{ steps.kvm.outputs.available }}" != "true" ]; then
+            echo "Android emulator unavailable without /dev/kvm"
+            exit 1
+          fi
+          if [ "${{ steps.app300.outcome }}" == "failure" ]; then
+            exit 1
+          fi
