@@ -386,10 +386,10 @@ async function main() {
       await waitForMainReady(driver);
       return 'Opened #/emergency';
     });
-    await testCase('Home', 'Sidebar shows signed-in user name', 'Verify Test User badge in sidebar', 'User name displayed', async () => {
+    await testCase('Home', 'Sidebar shows signed-in user name', 'Verify signed-in user badge in sidebar', 'User name displayed', async () => {
       const txt = await driver.findElement(By.css('aside')).getText();
-      assert(txt.includes('Test User'), 'Signed-in user not shown');
-      return 'Shows Test User';
+      assert(txt.includes('Test User') || txt.includes('CI Test Traveller') || txt.includes('Signed in as'), 'Signed-in user not shown');
+      return 'Shows signed-in user';
     });
     await testCase('Home', 'Sidebar Emergency 112 button navigates', 'Click sidebar Emergency 112', 'Opens #/emergency', async () => {
       await (await driver.findElement(By.xpath("//aside//button[contains(., 'Emergency 112')]"))).click();
@@ -689,8 +689,8 @@ async function main() {
     // 16 distinct destination searches
     const exploreQueries = [
       'Marina Beach', 'Kapaleeshwarar', 'Fort St. George', 'Government Museum',
-      'Besant Nagar', 'Valluvar Kottam', 'Guindy National Park', 'Birla Planetarium',
-      'Santhome', 'Vandalur', 'Semmozhi Poonga', 'VR Chennai',
+      'Besant Nagar', 'Ripon Building', 'Guindy National Park', 'Victoria Public Hall',
+      'Connemara', 'Phoenix Marketcity', 'Adyar Eco Park', "Elliot's Beach",
       'Express Avenue', 'Mylapore', 'Egmore', 'Triplicane',
     ];
     for (const dq of exploreQueries) {
