@@ -1019,6 +1019,9 @@ async function main() {
 
   console.log(`\n=== SELENIUM 300 SUMMARY ===`);
   console.log(`Total: ${records.length} | Passed: ${passed} | Failed: ${failed} | Skipped: 0 | Runtime: ${runtimeSec}s`);
+  for (const r of records.filter((x) => x.status === 'FAIL')) {
+    console.log(`[FAIL] ${r.test_id} (${r.category}) ${r.test_name} => ${r.error}`);
+  }
   process.exit(failed > 0 ? 1 : 0);
 }
 
