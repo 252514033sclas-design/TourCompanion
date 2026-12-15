@@ -96,12 +96,7 @@ jobs:
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -no-metrics
           script: |
             mkdir -p tests/appium/results
-            nohup node tests/appium/node_modules/appium/index.js --address 127.0.0.1 --port 4723 > tests/appium/results/appium.log 2>&1 &
-            for i in $(seq 1 30); do
-              if curl -sf http://127.0.0.1:4723/status >/dev/null; then break; fi
-              sleep 1
-            done
-            node tests/appium/test_appium_300.mjs
+            bash -o pipefail -c "node tests/appium/test_appium_300.mjs 2>&1 | tee tests/appium/results/ci-run.log"
 
       - name: Generate Excel 300-test report
         if: always() && hashFiles('tests/appium/results/appium-results.json') != ''
@@ -142,6 +137,7 @@ jobs:
           path: |
             security-artifacts/TourCompanion_Appium_300_Test_Report.xlsx
             tests/appium/results/appium-results.json
+            tests/appium/results/ci-run.log
             tests/appium/results/screenshots/
 
       - name: Fail if KVM unavailable or Appium tests failed
