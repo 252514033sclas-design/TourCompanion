@@ -39,10 +39,10 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Setup Python 3.12 & openpyxl
         uses: actions/setup-python@v5
@@ -115,12 +115,12 @@ jobs:
           import json
           with open('tests/appium/results/appium-results.json', 'r', encoding='utf-8') as f:
               data = json.load(f)
-          s = data.get('summary', data)
-          total = s.get('total', len(data.get('results', [])))
-          passed = s.get('passed', 0)
-          failed = s.get('failed', 0)
-          skipped = s.get('skipped', 0)
-          runtime = s.get('durationSeconds', s.get('runtimeSeconds', 'N/A'))
+          results = data.get('results', [])
+          total = len(results)
+          passed = sum(1 for r in results if r.get('status') == 'PASS')
+          failed = sum(1 for r in results if r.get('status') == 'FAIL')
+          skipped = sum(1 for r in results if r.get('status') not in ('PASS', 'FAIL'))
+          runtime = data.get('meta', {}).get('runtime_sec', 'N/A')
           print("## Appium 300-Test Suite Summary")
           print(f"- **Total:** {total}")
           print(f"- **Passed:** {passed}")
@@ -128,6 +128,8 @@ jobs:
           print(f"- **Skipped:** {skipped}")
           print(f"- **Runtime:** {runtime}s")
           PY
+            SUMMARY_LINE=$(python -c "import json; d=json.load(open('tests/appium/results/appium-results.json')); r=d.get('results',[]); print(f'Total: {len(r)} | Passed: {sum(1 for x in r if x.get(\"status\")==\"PASS\")} | Failed: {sum(1 for x in r if x.get(\"status\")==\"FAIL\")} | Skipped: {sum(1 for x in r if x.get(\"status\") not in (\"PASS\",\"FAIL\"))} | Runtime: {d.get(\"meta\",{}).get(\"runtime_sec\",\"N/A\")}s')")
+            echo "::notice title=Appium 300 Summary::$SUMMARY_LINE"
           else
             echo "## Appium 300-Test Suite Summary" >> "$GITHUB_STEP_SUMMARY"
             echo "- Results file not generated (emulator or Appium did not complete)." >> "$GITHUB_STEP_SUMMARY"
