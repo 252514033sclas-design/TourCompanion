@@ -96,6 +96,7 @@ jobs:
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -no-metrics
           script: |
             mkdir -p tests/appium/results
+            adb devices || true
             bash -o pipefail -c "node tests/appium/test_appium_300.mjs 2>&1 | tee tests/appium/results/ci-run.log"
 
       - name: Generate Excel 300-test report
@@ -105,6 +106,10 @@ jobs:
       - name: Publish Appium 300 summary
         if: always()
         run: |
+          if [ -f tests/appium/results/ci-run.log ] && [ ! -f tests/appium/results/appium-results.json ]; then
+            LOG_TAIL=$(tail -n 25 tests/appium/results/ci-run.log | tr '\r' ' ' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::notice title=ci-run.log::$LOG_TAIL"
+          fi
           if [ -f tests/appium/results/appium-results.json ]; then
             python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import json
