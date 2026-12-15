@@ -76,11 +76,14 @@ jobs:
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 29
+          api-level: 30
           target: default
           arch: x86_64
-          profile: pixel_6
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          profile: pixel
+          ram-size: 2048M
+          emulator-boot-timeout: 900
+          disable-animations: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -no-metrics
           script: |
             nohup node tests/appium/node_modules/appium/index.js --address 127.0.0.1 --port 4723 > tests/appium/results/appium.log 2>&1 &
             for i in $(seq 1 30); do
