@@ -34,7 +34,13 @@ if (!is_array($payload)) {
     exit;
 }
 
-$question = trim($payload['question'] ?? '');
+$rawQuestion = $payload['question'] ?? null;
+if ($rawQuestion !== null && !is_string($rawQuestion)) {
+    http_response_code(400);
+    echo json_encode(['status' => 'error', 'message' => 'Question must be a string'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+$question = trim((string)($rawQuestion ?? ''));
 $authUser = authenticate_user_from_token($conn, null);
 $userId   = $authUser !== null ? (int)$authUser['id'] : 0; // Never trust client-supplied user_id
 $userLat  = isset($payload['latitude'])  ? (float)$payload['latitude']  : null;
