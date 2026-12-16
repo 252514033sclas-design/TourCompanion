@@ -129,7 +129,9 @@ jobs:
         run: |
           node tests/load/test_load_300.mjs
           cp -f tests/load/results/load-300-results.json ci-tests/reports/load/
+          chmod -R 777 tests/load/results
           docker run --rm --network host \
+            --user "$(id -u):$(id -g)" \
             -e BASE_URL=http://127.0.0.1:8080/tourcompanion/api \
             -e LOAD_MODE=smoke \
             -v "${{ github.workspace }}:/work" -w /work \
