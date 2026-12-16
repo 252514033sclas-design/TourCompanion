@@ -259,7 +259,7 @@ async function main() {
         module: 'transport-routes.php',
         endpoint: 'GET /api/transport-routes.php',
         variants: [
-          ['Routes Guindy to Marina', `${apiUrl}/transport-routes.php?origin=Guindy&destination=Marina+Beach`, 'GET', null, [200, 400, 404]],
+          ['Routes default list (route=5C)', `${apiUrl}/transport-routes.php?route=5C`, 'GET', null, [200, 400, 404]],
           ['Routes Egmore to Mylapore', `${apiUrl}/transport-routes.php?origin=Egmore&destination=Mylapore`, 'GET', null, [200, 400, 404]],
           ['Routes Adyar to Besant Nagar', `${apiUrl}/transport-routes.php?origin=Adyar&destination=Besant+Nagar+Beach`, 'GET', null, [200, 400, 404]],
           ['Routes default list', `${apiUrl}/transport-routes.php`, 'GET', null, [200, 400, 404]],
