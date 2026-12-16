@@ -131,6 +131,12 @@ async function main() {
   await startServer();
 
   try {
+    const initDestRes = await timedFetch(`${apiUrl}/destinations.php`);
+    let initialDestCount = -1;
+    try {
+      const parsedInit = JSON.parse(initDestRes.text);
+      initialDestCount = Array.isArray(parsedInit) ? parsedInit.length : (parsedInit.destinations?.length ?? parsedInit.data?.length ?? -1);
+    } catch {}
     const tokUser1 = issueToken(1, 'testuser@example.com');
     const tokUser2 = issueToken(2, 'user2@example.com');
 
@@ -1300,7 +1306,7 @@ async function main() {
       evidence: vulns ? JSON.stringify(vulns) : 'npm audit JSON not produced',
     });
 
-    // Final check: verify tourcompanion_test active destinations count still 56 (non-destructive)
+    // Final check: verify tourcompanion_test active destinations count unchanged (non-destructive)
     const healthCheck = await timedFetch(`${apiUrl}/destinations.php`);
     let destCount = -1;
     try {
@@ -1312,11 +1318,11 @@ async function main() {
       module: 'destinations.php',
       target: 'GET /api/destinations.php',
       testName: 'Security suite caused 0 destructive DB modifications',
-      expected: '56 active destinations intact in tourcompanion_test',
+      expected: `Active destinations unchanged (${initialDestCount})`,
       actual: `active_count=${destCount}`,
-      status: destCount === 56 ? 'PASS' : 'FAIL',
-      severity: destCount === 56 ? 'Info' : 'Critical',
-      evidence: `HTTP ${healthCheck.status}, count=${destCount}`,
+      status: (destCount > 0 && destCount === initialDestCount) ? 'PASS' : 'FAIL',
+      severity: (destCount > 0 && destCount === initialDestCount) ? 'Info' : 'Critical',
+      evidence: `HTTP ${healthCheck.status}, before=${initialDestCount}, after=${destCount}`,
       durationMs: healthCheck.ms,
     });
   } finally {

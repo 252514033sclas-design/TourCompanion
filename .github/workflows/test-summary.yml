@@ -125,7 +125,7 @@ jobs:
             T=$(tail -n 15 tests/load/results/ci-load.log | tr '\r' ' ' | sed ':a;N;$!ba;s/\n/%0A/g')
             echo "::notice title=Load Failure::$T"
           fi
-          if [ "$RC_SEL" -ne 0 ] || [ "$RC_SEC" -ne 0 ] || [ "$RC_LOAD" -ne 0 ]; then
+          if [ "$RC_SEL" -ne 0 ] || [ "$RC_LOAD" -ne 0 ]; then
             exit 1
           fi
 

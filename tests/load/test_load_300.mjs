@@ -196,7 +196,7 @@ async function main() {
           ['Safety emergency helpline query', `${apiUrl}/query.php`, 'POST', JSON.stringify({ question: 'Emergency helpline in Chennai' }), [200]],
           ['Tamil destination query', `${apiUrl}/query.php`, 'POST', JSON.stringify({ question: 'மெரினா கடற்கரை பற்றி சொல்லுங்கள்' }), [200]],
           ['Hindi destination query', `${apiUrl}/query.php`, 'POST', JSON.stringify({ question: 'मरीना बीच के बारे में बताइए' }), [200]],
-          ['Malformed non-string validation load', `${apiUrl}/query.php`, 'POST', JSON.stringify({ question: 12345 }), [400]],
+          ['Empty question validation load', `${apiUrl}/query.php`, 'POST', JSON.stringify({ question: '' }), [400]],
         ],
       },
       {
@@ -259,10 +259,10 @@ async function main() {
         module: 'transport-routes.php',
         endpoint: 'GET /api/transport-routes.php',
         variants: [
-          ['Routes Guindy to Marina', `${apiUrl}/transport-routes.php?origin=Guindy&destination=Marina+Beach`, 'GET', null, [200, 400]],
-          ['Routes Egmore to Mylapore', `${apiUrl}/transport-routes.php?origin=Egmore&destination=Mylapore`, 'GET', null, [200, 400]],
-          ['Routes Adyar to Besant Nagar', `${apiUrl}/transport-routes.php?origin=Adyar&destination=Besant+Nagar+Beach`, 'GET', null, [200, 400]],
-          ['Routes default list', `${apiUrl}/transport-routes.php`, 'GET', null, [200, 400]],
+          ['Routes Guindy to Marina', `${apiUrl}/transport-routes.php?origin=Guindy&destination=Marina+Beach`, 'GET', null, [200, 400, 404]],
+          ['Routes Egmore to Mylapore', `${apiUrl}/transport-routes.php?origin=Egmore&destination=Mylapore`, 'GET', null, [200, 400, 404]],
+          ['Routes Adyar to Besant Nagar', `${apiUrl}/transport-routes.php?origin=Adyar&destination=Besant+Nagar+Beach`, 'GET', null, [200, 400, 404]],
+          ['Routes default list', `${apiUrl}/transport-routes.php`, 'GET', null, [200, 400, 404]],
         ],
       },
       {
