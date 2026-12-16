@@ -34,7 +34,7 @@ export const options = MODE === 'heavy'
 const queryPayloads = [
   JSON.stringify({ question: 'Tell me about Marina Beach' }),
   JSON.stringify({ question: 'How do I go to Kapaleeshwarar Temple from Guindy?' }),
-  JSON.stringify({ question: 'Timings for bus 5C from Taramani' }),
+  JSON.stringify({ question: 'Nearest bus stop to Marina Beach' }),
   JSON.stringify({ question: 'Nearest metro station to Marina Beach' }),
   JSON.stringify({ question: 'Which malls are near Marina Beach?' }),
   JSON.stringify({ question: 'Emergency helpline in Chennai' }),

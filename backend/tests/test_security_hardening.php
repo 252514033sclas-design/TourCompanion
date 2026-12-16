@@ -114,6 +114,8 @@ function http_json(string $url, string $method = 'POST', ?array $body = null, ?s
 }
 
 try {
+    tc_ensure_rate_limit_table($conn);
+    $conn->query("DELETE FROM auth_rate_limits WHERE bucket_key LIKE 'register:%' OR bucket_key LIKE 'login:%'");
     $base = "http://127.0.0.1:{$port}/api";
 
     // 1. display_errors is disabled
