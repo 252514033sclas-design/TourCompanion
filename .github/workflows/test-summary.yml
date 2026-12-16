@@ -135,13 +135,19 @@ jobs:
           workflow: appium-tests.yml
           branch: ${{ github.ref_name }}
           name: appium-300-report
-          path: tests/appium/results
+          path: /tmp/appium-artifact
           if_no_artifact_found: warn
 
       - name: Generate TourCompanion_Complete_Testing_Suite.xlsx
-        if: hashFiles('tests/appium/results/appium-results.json') != ''
         run: |
+          FOUND_APPIUM=$(find /tmp/appium-artifact -name 'appium-results.json' | head -n 1)
+          if [ -n "$FOUND_APPIUM" ]; then
+            mkdir -p tests/appium/results
+            cp "$FOUND_APPIUM" tests/appium/results/appium-results.json
+          fi
+          ls -la tests/appium/results/
           node tests/generate_complete_workbook.mjs
+          ls -lh security-artifacts/TourCompanion_Complete_Testing_Suite.xlsx
           echo "::notice title=Complete Workbook Summary::Generated TourCompanion_Complete_Testing_Suite.xlsx (1200 unique IDs across 8 sheets)"
 
       - name: Upload complete-testing-excel-report artifact

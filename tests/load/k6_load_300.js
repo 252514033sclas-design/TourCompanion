@@ -56,7 +56,7 @@ export default function () {
   const nb = http.get(`${BASE_URL}/destinations-nearby.php?lat=13.05&lon=80.28`);
   check(nb, { 'nearby 200': (r) => r.status === 200 });
 
-  const tr = http.get(`${BASE_URL}/transport-routes.php?origin=Guindy&destination=Marina+Beach`);
+  const tr = http.get(`${BASE_URL}/transport-routes.php?route=5C`);
   check(tr, { 'routes <500': (r) => r.status < 500 });
 
   sleep(0.2);
