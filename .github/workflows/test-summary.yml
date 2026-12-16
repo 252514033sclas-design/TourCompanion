@@ -92,13 +92,14 @@ jobs:
           php backend/migrations/add_data_pipeline_tables.php
           php backend/migrations/add_auth_rate_limits_table.php
           php backend/migrations/add_destination_expansion_tables.php
+          php backend/migrations/add_destination_review_gate.php
 
       - name: Build web-app & install test dependencies
         run: |
           npm --prefix web-app ci
           npm --prefix web-app run build
           npm --prefix tests ci
-          npm --prefix tests/selenium ci
+          npm --prefix tests/selenium install --no-audit --no-fund
 
       - name: Run Selenium 300, Security 300, and Load 300
         run: |
