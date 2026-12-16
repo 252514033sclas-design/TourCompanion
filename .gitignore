@@ -39,5 +39,8 @@ tests/selenium/results/
 tests/appium/node_modules/
 tests/appium/artifacts/
 tests/appium/results/
+tests/node_modules/
 tests/security/artifacts/
+tests/security/results/
+tests/load/results/
 security-artifacts/

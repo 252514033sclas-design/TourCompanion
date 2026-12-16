@@ -1,0 +1,130 @@
+name: Test Infrastructure Summary
+
+on:
+  push:
+    paths:
+      - 'tests/**'
+      - '.github/workflows/**'
+  pull_request:
+    paths:
+      - 'tests/**'
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+jobs:
+  verify-test-structure:
+    name: Verify Test Organization & Documentation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify required test directories exist
+        run: |
+          set -euo pipefail
+          for d in tests/appium tests/selenium tests/security tests/load tests/query_suite backend/tests; do
+            test -d "$d"
+          done
+
+      - name: Write CI test structure summary
+        run: |
+          {
+            echo "## Tour Companion / Semmozhi — Test Infrastructure"
+            echo ""
+            echo "| Category | Status in CI | Workflow / Location |"
+            echo "|---|---|---|"
+            echo "| Backend PHP (deterministic) | PASS/FAIL | \`.github/workflows/backend-tests.yml\` |"
+            echo "| Android Unit Tests & Debug APK | PASS/FAIL | \`.github/workflows/android-build.yml\` |"
+            echo "| Web Lint & Build | PASS/FAIL | \`.github/workflows/web-build.yml\` |"
+            echo "| Full E2E (Selenium / k6 / ZAP / Appium) | PASS/FAIL/NOT AVAILABLE | \`.github/workflows/semmozhi-tests.yml\` (main) |"
+            echo "| Live Gemma 3 4B & Local Apache | NOT AVAILABLE (local only) | \`backend/tests/test_phase1d_precedence.php\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  complete-testing-excel-report:
+    name: Generate & Upload Consolidated 1200-Case Excel Report
+    runs-on: ubuntu-latest
+    needs: verify-test-structure
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password
+          MYSQL_DATABASE: tourcompanion_test
+          MYSQL_USER: ci_user
+          MYSQL_PASSWORD: ci_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uci_user -pci_password"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_NAME: tourcompanion_test
+      DB_USER: ci_user
+      DB_PASS: ci_password
+      AUTH_TOKEN_SECRET: ci_test_hmac_secret_value_for_github_actions_only
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mysqli, mbstring, json, curl, dom, libxml
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Import CI schema & run migrations
+        run: |
+          mysql -h 127.0.0.1 -P 3306 -u ci_user -pci_password tourcompanion_test < ci-tests/db/schema_and_seed.sql
+          php backend/migrations/add_imd_weather_tables.php
+          php backend/migrations/add_data_pipeline_tables.php
+          php backend/migrations/add_auth_rate_limits_table.php
+          php backend/migrations/add_destination_expansion_tables.php
+
+      - name: Build web-app & install test dependencies
+        run: |
+          npm --prefix web-app ci
+          npm --prefix web-app run build
+          npm --prefix tests ci
+          npm --prefix tests/selenium ci
+
+      - name: Run Selenium 300, Security 300, and Load 300
+        run: |
+          node tests/selenium/test_selenium_300.mjs
+          node tests/security/test_security_300.mjs
+          node tests/load/test_load_300.mjs
+
+      - name: Download latest Appium 300 results artifact
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          workflow: appium-tests.yml
+          branch: ${{ github.ref_name }}
+          name: appium-300-report
+          path: tests/appium/results
+          if_no_artifact_found: warn
+
+      - name: Generate TourCompanion_Complete_Testing_Suite.xlsx
+        if: hashFiles('tests/appium/results/appium-results.json') != ''
+        run: |
+          node tests/generate_complete_workbook.mjs
+          echo "::notice title=Complete Workbook Summary::Generated TourCompanion_Complete_Testing_Suite.xlsx (1200 unique IDs across 8 sheets)"
+
+      - name: Upload complete-testing-excel-report artifact
+        if: always() && hashFiles('security-artifacts/TourCompanion_Complete_Testing_Suite.xlsx') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: complete-testing-excel-report
+          retention-days: 7
+          path: security-artifacts/TourCompanion_Complete_Testing_Suite.xlsx

@@ -1,0 +1,188 @@
+name: Security & Vulnerability Baseline (OWASP ZAP)
+
+on:
+  push:
+    paths:
+      - 'backend/**'
+      - 'web-app/**'
+      - 'tests/security/**'
+      - '.github/workflows/security-tests.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'web-app/**'
+      - 'tests/security/**'
+      - '.github/workflows/security-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security-baseline:
+    name: OWASP ZAP & Defensive Security Baseline
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password
+          MYSQL_DATABASE: tourcompanion_test
+          MYSQL_USER: ci_user
+          MYSQL_PASSWORD: ci_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uci_user -pci_password"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_NAME: tourcompanion_test
+      DB_USER: ci_user
+      DB_PASS: ci_password
+      AUTH_TOKEN_SECRET: ci_test_hmac_secret_value_for_github_actions_only
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mysqli, mbstring, json, curl, dom, libxml
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: web-app/package-lock.json
+
+      - name: Import CI schema, run migrations & verify baseline (56 active)
+        run: |
+          mysql -h 127.0.0.1 -P 3306 -u ci_user -pci_password tourcompanion_test < ci-tests/db/schema_and_seed.sql
+          php backend/migrations/add_imd_weather_tables.php
+          php backend/migrations/add_data_pipeline_tables.php
+          php backend/migrations/add_auth_rate_limits_table.php
+          php backend/migrations/add_destination_expansion_tables.php
+          BEFORE_CNT=$(mysql -N -s -h 127.0.0.1 -P 3306 -u ci_user -pci_password tourcompanion_test -e "SELECT COUNT(*) FROM destinations WHERE is_active=1 AND listing_status='active';")
+          echo "Active destinations before: $BEFORE_CNT"
+          test "$BEFORE_CNT" = "56"
+
+      - name: Build & lint Web application
+        working-directory: web-app
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+
+      - name: Run npm dependency audit (report only)
+        working-directory: web-app
+        run: |
+          mkdir -p ../security-artifacts
+          npm audit --json > ../security-artifacts/npm-audit.json || true
+
+      - name: Start isolated local Web + API server on 127.0.0.1:18092
+        run: |
+          mkdir -p security-artifacts
+          nohup php -S 127.0.0.1:18092 ci-tests/router.php > security-artifacts/php-server.log 2>&1 &
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:18092/tourcompanion/api/health.php | grep -q '"status":"ok"' && curl -sf http://127.0.0.1:18092/tourcompanion/ >/dev/null; then
+              echo "Local CI Web + API server ready on 127.0.0.1:18092"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Failed to start local CI server"
+          exit 1
+
+      - name: Run defensive security baseline checks
+        run: node tests/security/run_security_baseline.mjs
+
+      - name: Setup Python 3.12 & openpyxl
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install openpyxl
+        run: pip install openpyxl
+
+      - name: Run Security 300 suite (SEC-001..SEC-300)
+        run: |
+          node tests/security/test_security_300.mjs
+          if [ -f tests/security/results/security-300-results.json ]; then
+            SEC_LINE=$(python -c "import json; m=json.load(open('tests/security/results/security-300-results.json'))['meta']; print(f\"Total: {m['total']} | Executed: {m['total']-m['blocked']-m['not_executed']} | Passed: {m['passed']} | Failed: {m['failed']} | Blocked: {m['blocked']} | Informational: {m['informational']}\")")
+            echo "::notice title=Security 300 Summary::$SEC_LINE"
+          fi
+
+      - name: Generate Security 300 Excel report
+        if: always()
+        run: python tests/security/generate_excel_report.py
+
+      - name: Run OWASP ZAP Baseline Scan (127.0.0.1:18092 only)
+        run: |
+          set +e
+          docker run --rm --network host \
+            -v "${{ github.workspace }}/security-artifacts:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://127.0.0.1:18092/tourcompanion/ \
+            -r zap-report.html -J zap-report.json -x zap-report.xml -I
+          ZAP_EXIT=$?
+          echo "ZAP exit code: $ZAP_EXIT"
+          # Fail only if ZAP reports High/Critical (or parse zap-report.json for riskcode >= 3)
+          if [ -f security-artifacts/zap-report.json ]; then
+            HIGH_CNT=$(node -e "const r=require('./security-artifacts/zap-report.json'); const alerts=(r.site||[]).flatMap(s=>s.alerts||[]); console.log(alerts.filter(a=>Number(a.riskcode)>=3).length);")
+            echo "ZAP High/Critical alert count: $HIGH_CNT"
+            echo "::notice title=OWASP ZAP Summary::exit=$ZAP_EXIT, high_critical_alerts=$HIGH_CNT"
+            if [ "$HIGH_CNT" -gt 0 ]; then exit 1; fi
+          fi
+
+      - name: Run existing security hardening & backend regression suites
+        run: |
+          set -euo pipefail
+          for t in \
+            backend/tests/test_security_hardening.php \
+            backend/tests/test_imd_scraper.php \
+            backend/tests/test_data_pipeline.php \
+            backend/tests/test_wikidata_collector.php \
+            backend/tests/test_wikivoyage_enrichment.php \
+            backend/tests/test_review_approval.php \
+            backend/tests/test_destination_expansion.php \
+            backend/tests/test_pre_import_fixes.php \
+            backend/tests/test_gemma_nlu_upgrade.php \
+            backend/tests/test_phase1e_intent_field_precedence.php \
+            backend/tests/test_phase1e_language_detection.php \
+            backend/tests/test_phase1e_context_usage.php \
+            tests/api/test_query_api.php; do
+            if [ -f "$t" ]; then php "$t"; fi
+          done
+
+      - name: Verify test database integrity after security scan (56 active)
+        run: |
+          AFTER_CNT=$(mysql -N -s -h 127.0.0.1 -P 3306 -u ci_user -pci_password tourcompanion_test -e "SELECT COUNT(*) FROM destinations WHERE is_active=1 AND listing_status='active';")
+          echo "Active destinations after: $AFTER_CNT"
+          test "$AFTER_CNT" = "56"
+
+      - name: Upload security-300-report artifact
+        if: always() && hashFiles('security-artifacts/TourCompanion_Security_300_Test_Report.xlsx') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-300-report
+          retention-days: 7
+          path: |
+            security-artifacts/TourCompanion_Security_300_Test_Report.xlsx
+            tests/security/results/security-300-results.json
+
+      - name: Upload security artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-artifacts
+          retention-days: 7
+          path: security-artifacts/

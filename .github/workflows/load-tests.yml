@@ -1,0 +1,123 @@
+name: Load & Performance Testing (k6 + Load 300)
+
+on:
+  push:
+    paths:
+      - 'backend/**'
+      - 'tests/load/**'
+      - '.github/workflows/load-tests.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'tests/load/**'
+      - '.github/workflows/load-tests.yml'
+  workflow_dispatch:
+    inputs:
+      load_mode:
+        description: 'k6 load profile (smoke = safe low load, heavy = 25/50/100 VUs)'
+        required: true
+        default: 'smoke'
+        type: choice
+        options:
+          - smoke
+          - heavy
+
+permissions:
+  contents: read
+
+jobs:
+  load-300:
+    name: k6 & Load 300 Performance Suite
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password
+          MYSQL_DATABASE: tourcompanion_test
+          MYSQL_USER: ci_user
+          MYSQL_PASSWORD: ci_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uci_user -pci_password"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_NAME: tourcompanion_test
+      DB_USER: ci_user
+      DB_PASS: ci_password
+      AUTH_TOKEN_SECRET: ci_test_hmac_secret_value_for_github_actions_only
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mysqli, mbstring, json, curl, dom, libxml
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Setup Python 3.12 & openpyxl
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install openpyxl
+        run: pip install openpyxl
+
+      - name: Import CI schema & run migrations
+        run: |
+          mysql -h 127.0.0.1 -P 3306 -u ci_user -pci_password tourcompanion_test < ci-tests/db/schema_and_seed.sql
+          php backend/migrations/add_imd_weather_tables.php
+          php backend/migrations/add_data_pipeline_tables.php
+          php backend/migrations/add_auth_rate_limits_table.php
+          php backend/migrations/add_destination_expansion_tables.php
+
+      - name: Run Load 300 scenario suite (LOAD-001..LOAD-300)
+        run: |
+          node tests/load/test_load_300.mjs
+          if [ -f tests/load/results/load-300-results.json ]; then
+            LOAD_LINE=$(python -c "import json; m=json.load(open('tests/load/results/load-300-results.json'))['meta']; print(f\"Total: {m['total']} | Passed: {m['passed']} | Failed: {m['failed']} | avg_p50={m['avg_p50_ms']}ms | avg_p95={m['avg_p95_ms']}ms | max_p99={m['max_p99_ms']}ms | avg_rps={m['avg_rps']}\")")
+            echo "::notice title=Load 300 Summary::$LOAD_LINE"
+          fi
+
+      - name: Run k6 Load Test (${{ inputs.load_mode || 'smoke' }})
+        run: |
+          mkdir -p tests/load/results
+          PHP_CLI_SERVER_WORKERS=4 nohup php -S 127.0.0.1:18094 ci-tests/router.php > tests/load/results/php-k6.log 2>&1 &
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:18094/tourcompanion/api/health.php >/dev/null; then break; fi
+            sleep 1
+          done
+          docker run --rm --network host \
+            -e BASE_URL=http://127.0.0.1:18094/tourcompanion/api \
+            -e LOAD_MODE=${{ inputs.load_mode || 'smoke' }} \
+            -v "${{ github.workspace }}:/work" -w /work \
+            grafana/k6:latest run tests/load/k6_load_300.js
+
+      - name: Generate Load 300 Excel report
+        if: always() && hashFiles('tests/load/results/load-300-results.json') != ''
+        run: python tests/load/generate_excel_report.py
+
+      - name: Upload load-300-report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-300-report
+          retention-days: 7
+          path: |
+            security-artifacts/TourCompanion_Load_300_Test_Report.xlsx
+            tests/load/results/load-300-results.json
+            tests/load/results/k6-summary.json
