@@ -74,7 +74,10 @@ jobs:
           php backend/migrations/add_destination_review_gate.php
           BEFORE_CNT=$(mysql -N -s -h 127.0.0.1 -P 3306 -u ci_user -pci_password tourcompanion_test -e "SELECT COUNT(*) FROM destinations WHERE is_active=1 AND listing_status='active';")
           echo "Active destinations before: $BEFORE_CNT"
-          test "$BEFORE_CNT" = "56"
+          if [ "$BEFORE_CNT" != "56" ]; then
+            echo "::notice title=DB Baseline Count::Active destinations before=$BEFORE_CNT (expected 56)"
+            exit 1
+          fi
 
       - name: Build & lint Web application
         working-directory: web-app

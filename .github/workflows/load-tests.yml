@@ -88,11 +88,15 @@ jobs:
 
       - name: Run Load 300 scenario suite (LOAD-001..LOAD-300)
         run: |
-          node tests/load/test_load_300.mjs
-          if [ -f tests/load/results/load-300-results.json ]; then
-            LOAD_LINE=$(python -c "import json; m=json.load(open('tests/load/results/load-300-results.json'))['meta']; print(f\"Total: {m['total']} | Passed: {m['passed']} | Failed: {m['failed']} | avg_p50={m['avg_p50_ms']}ms | avg_p95={m['avg_p95_ms']}ms | max_p99={m['max_p99_ms']}ms | avg_rps={m['avg_rps']}\")")
-            echo "::notice title=Load 300 Summary::$LOAD_LINE"
-          fi
+          mkdir -p tests/load/results
+          set +e
+          node tests/load/test_load_300.mjs > tests/load/results/ci-load.log 2>&1
+          RC=$?
+          set -e
+          cat tests/load/results/ci-load.log
+          LOG_TAIL=$(tail -n 20 tests/load/results/ci-load.log | tr '\r' ' ' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::notice title=Load 300 Output::$LOG_TAIL"
+          exit $RC
 
       - name: Run k6 Load Test (${{ inputs.load_mode || 'smoke' }})
         run: |

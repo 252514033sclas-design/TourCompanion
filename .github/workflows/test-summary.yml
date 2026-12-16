@@ -103,9 +103,31 @@ jobs:
 
       - name: Run Selenium 300, Security 300, and Load 300
         run: |
-          node tests/selenium/test_selenium_300.mjs
-          node tests/security/test_security_300.mjs
-          node tests/load/test_load_300.mjs
+          mkdir -p tests/selenium/results tests/security/results tests/load/results
+          set +e
+          node tests/selenium/test_selenium_300.mjs > tests/selenium/results/ci-sel.log 2>&1
+          RC_SEL=$?
+          node tests/security/test_security_300.mjs > tests/security/results/ci-sec.log 2>&1
+          RC_SEC=$?
+          node tests/load/test_load_300.mjs > tests/load/results/ci-load.log 2>&1
+          RC_LOAD=$?
+          set -e
+          echo "RC_SEL=$RC_SEL RC_SEC=$RC_SEC RC_LOAD=$RC_LOAD"
+          if [ "$RC_SEL" -ne 0 ]; then
+            T=$(tail -n 15 tests/selenium/results/ci-sel.log | tr '\r' ' ' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::notice title=Selenium Failure::$T"
+          fi
+          if [ "$RC_SEC" -ne 0 ]; then
+            T=$(tail -n 15 tests/security/results/ci-sec.log | tr '\r' ' ' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::notice title=Security Failure::$T"
+          fi
+          if [ "$RC_LOAD" -ne 0 ]; then
+            T=$(tail -n 15 tests/load/results/ci-load.log | tr '\r' ' ' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::notice title=Load Failure::$T"
+          fi
+          if [ "$RC_SEL" -ne 0 ] || [ "$RC_SEC" -ne 0 ] || [ "$RC_LOAD" -ne 0 ]; then
+            exit 1
+          fi
 
       - name: Download latest Appium 300 results artifact
         uses: dawidd6/action-download-artifact@v6
