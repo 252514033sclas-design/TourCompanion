@@ -121,7 +121,43 @@ p_assert(count($mtcOpts) === 2 && $mtcOpts[0] === 'ANNA NAGAR EAST', 'MTC parses
 $mtc = new MtcVerificationAdapter($conn, 3);
 p_assert($mtc->validate([])['valid'] === false, 'MTC rejects empty route verification set');
 
-// 5. Endpoint payload tests
+// 5. Endpoint payload tests (ensure deterministic fixtures exist on fresh CI DB)
+$fixtureSources = [
+    ['imd_chennai', 'IMD RMC Chennai', 'India Meteorological Department', 'https://mausam.imd.gov.in/', 'Public Domain / Government', 'Allowed', 'Source: IMD RMC Chennai', '2026-12-01'],
+    ['wikidata_destinations', 'Wikidata SPARQL', 'Wikidata / Wikimedia', 'https://www.wikidata.org/', 'CC0 1.0', 'Allowed', 'Source: Wikidata (CC0 1.0)', '2026-12-01'],
+    ['wikivoyage_chennai', 'Wikivoyage Chennai', 'Wikivoyage / Wikimedia', 'https://en.wikivoyage.org/wiki/Chennai', 'CC BY-SA 4.0', 'Allowed', 'Source: Wikivoyage (CC BY-SA 4.0)', '2026-12-01'],
+    ['mtc_chennai', 'MTC Chennai', 'Metropolitan Transport Corporation', 'https://mtcbus.tn.gov.in/', 'Public Reference', 'Allowed', 'Source: MTC Chennai', '2026-12-01'],
+];
+$srcStmt = $conn->prepare(
+    "INSERT IGNORE INTO sources (source_id, name, owner, url, licence_name, robots_result, terms_checked_on, terms_notes, attribution_text, is_allowed)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'CI deterministic test fixture', ?, 1)"
+);
+foreach ($fixtureSources as $fs) {
+    $srcStmt->bind_param('ssssssss', $fs[0], $fs[1], $fs[2], $fs[3], $fs[4], $fs[5], $fs[7], $fs[6]);
+    $srcStmt->execute();
+}
+$srcStmt->close();
+
+$chkCntRow = $conn->query("SELECT COUNT(*) AS c FROM destination_source_checks WHERE approval_status = 'approved'")->fetch_assoc();
+if ((int)($chkCntRow['c'] ?? 0) === 0) {
+    $conn->query(
+        "INSERT IGNORE INTO destination_source_checks
+         (destination_id, destination_name, wikidata_english_label, tamil_name, hindi_name, lat, lon, stored_lat, stored_lon, distance_m, category, wikidata_qid, coord_flagged, diff_summary, validation_result, source_url, licence, attribution, fetched_at, verified_on, approval_status, match_confidence, content_hash)
+         VALUES
+         (1, 'Marina Beach', 'Marina Beach', 'மெரினா கடற்கரை', 'मरीना बीच', 13.0500000, 80.2824000, 13.0500000, 80.2824000, 0, 'Beach', 'Q1185469', 0, 'Matched', 'VALID', 'https://www.wikidata.org/wiki/Q1185469', 'CC0 1.0', 'Wikidata (CC0 1.0)', NOW(), CURDATE(), 'approved', 'high', SHA2('fixture-marina-check', 256))"
+    );
+}
+
+$noteCntRow = $conn->query("SELECT COUNT(*) AS c FROM destination_notes")->fetch_assoc();
+if ((int)($noteCntRow['c'] ?? 0) === 0) {
+    $conn->query(
+        "INSERT INTO destination_notes
+         (destination_id, destination_name, note_type, note_text, source_name, source_url, licence, attribution, fetched_at, content_hash)
+         VALUES
+         (1, 'Marina Beach', 'best_time', 'November to February offers cooler evenings along Chennai beaches.', 'Wikivoyage', 'https://en.wikivoyage.org/wiki/Chennai', 'CC BY-SA 4.0', 'Wikivoyage (CC BY-SA 4.0)', NOW(), SHA2('fixture-marina-note', 256))"
+    );
+}
+
 $ds = get_data_sources_payload($conn);
 p_assert($ds['status'] === 'success' && count($ds['sources']) >= 4, 'data-sources.php payload lists registered sources');
 

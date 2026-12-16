@@ -73,6 +73,7 @@ jobs:
           php backend/migrations/add_data_pipeline_tables.php
           php backend/migrations/add_auth_rate_limits_table.php
           php backend/migrations/add_destination_expansion_tables.php
+          php backend/migrations/add_destination_review_gate.php
 
       - name: Run Offline Backend Data Pipeline, Approval, Security & Expansion Tests
         run: |

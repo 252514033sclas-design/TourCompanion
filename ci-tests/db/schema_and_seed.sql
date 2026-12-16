@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS safety_checkins (
   latitude DECIMAL(10,7) NULL,
   longitude DECIMAL(10,7) NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  checked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -154,7 +155,8 @@ CREATE TABLE IF NOT EXISTS transport_transfers (
 
 -- Seed CI test user (password: password)
 INSERT INTO users (id, name, email, password_hash, language) VALUES
-(1, 'CI Test Traveller', 'ci.tester@semmozhi.test', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'en');
+(1, 'CI Test Traveller', 'ci.tester@semmozhi.test', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'en'),
+(2, 'CI Test Traveller 2', 'user2@example.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'en');
 
 -- Seed verified Chennai destinations
 INSERT INTO destinations (id, name, city, area, category, search_tags, overview, timings, entry_fee, best_time_to_visit, how_to_reach, nearest_metro, nearest_bus_stop, things_to_do, safety_tips, nearby_attractions, latitude, longitude, is_active) VALUES
